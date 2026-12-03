@@ -1,5 +1,10 @@
 # bitwig-mods
 
+> **Testing version.** Project Preview is being tested and isn't listed in Patchbay yet. To try it,
+> download the mod's ZIP from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in
+> Patchbay with **Mods → Add Mod…** (steps below). Please say what works and what doesn't: see
+> [Problems](#problems).
+
 Mods for Bitwig Studio, made for [Patchbay](https://github.com/shaboogen-dev/Patchbay) (BML). Each mod
 is in a folder of its own, with its source, and is released as `<mod-id>-<version>.zip`.
 
@@ -11,14 +16,16 @@ is in a folder of its own, with its source, and is released as `<mod-id>-<versio
 
 ## Installing
 
-In Patchbay Launcher: **Sources → Mods → + Add**, type `josepi909/bitwig-mods`, click **Check**, then
-install the mod from the Mods list.
+1. Download `project-preview-<version>.zip` from [Releases](https://github.com/josepi909/bitwig-mods/releases).
+   Don't unzip it.
+2. In Patchbay: **Mods → Add Mod…**, pick the ZIP, tick the mod, then click **Load**.
+3. Start Bitwig from Patchbay.
 
-Or download the mod's ZIP from [Releases](../../releases) and add it in Patchbay with **Mods → Add Mod…**.
+Once the mod is listed in Patchbay, you'll also be able to add it from there.
 
 ## Problems
 
-Please open an issue with what happened, your operating system and Bitwig version, and the mod's lines
+Please [open an issue](https://github.com/josepi909/bitwig-mods/issues) with what happened, your operating system and Bitwig version, and the mod's lines
 from Bitwig's log (see the mod's README).
 
 ## Licence
