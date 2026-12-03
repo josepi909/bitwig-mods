@@ -1,0 +1,12 @@
+# build output (each mod's build.py writes build/ and dist/; release zips go in releases/)
+build/
+dist/
+releases/
+*.zip
+__pycache__/
+*.pyc
+.DS_Store
+
+# kept locally, not published
+hier.pkl
+DEVLOG.md
