@@ -10,6 +10,9 @@ import bitwig.obf.dWb;                                                  // a row
 import bitwig.obf.dnF;                                                  // a padding around one widget: left, right, top, bottom
 import bitwig.obf.dve;                                                  // a widget
 import bitwig.obf.dnI;                                                  // a holder of one widget, swapped at will
+import bitwig.obf.duG;                                                  // a window's root widget
+import bitwig.obf.eeY;                                                  // a theme colour
+import bitwig.obf.eff;                                                  // the theme's colours
 import bitwig.obf.eoV;                                                  // a mouse event
 import bitwig.obf.iok;                                                  // a colour
 import com.bitwig.base.geom.IBe;                                        // a box's direction
@@ -31,7 +34,9 @@ import java.util.WeakHashMap;
  * The Dashboard's MASTER RECORDINGS card, at the right of the info line, tiles and notes (as tall as they
  * are): the project folder's takes, newest first, two lines each: a play icon (a stop icon while that take
  * plays) in a column of its own, the take's name (its file's, cut with an ellipsis when too long), and under
- * it the date and time it was recorded, its length at the right. As many takes at a time as the card has
+ * it the date and time it was recorded, its length at the right; a star at the right of the name (Bitwig's
+ * browser stars; starred takes are listed in the folder's master-recordings/favourites.txt). As many takes
+ * at a time as the card has
  * room for over the strip and the record bar; with more, arrows in the header turn the page (right: older,
  * left: newer).
  *
@@ -61,6 +66,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    private static final int FIRST_FIT = 4;     // takes a page, until the room is measured
    private static final long PLAY_WIDTH = 20;  // the play icons' column
    private static final long ROW_HEIGHT = 19;  // a play icon, beside the name
+   private static final long STAR_WIDTH = 20;  // the stars' column, at the right
    private static final long TAKE_HEIGHT = 34; // a take: its name, then when and how long
    private static final long STRIP_HEIGHT = 42; // Bitwig's preview strip (38 px), or a word in its place: fixed,
    private static final long BAR_HEIGHT = 24;   // ... as is the record bar's (a button, or a word), so the
@@ -305,7 +311,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          ProjectPreview.once("stopping Bitwig's preview player", t);
       }
       try {
-         if (open && old != null) {
+         if (open && old != null && disposable(old)) {
             old.MYI(true);                                             // Bitwig disposes it as it takes it out
          }
          hinted = false;
@@ -317,6 +323,26 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
       if (!open && old != null) {
          old.release();
+      }
+   }
+
+   /**
+    * Whether Bitwig can dispose a widget of the card's. Disposing asks for the widget's window, which Bitwig
+    * finds by walking up to the topmost widget (dve.kI_: if ZTl, the in-a-window flag, then Wov().kI_()),
+    * and only a window's root (duG) answers. As Bitwig quits, it cuts the page off its window before it
+    * clears the flag: the topmost widget is then no window, asks itself again, and the walk never ends
+    * (a StackOverflowError, seen 2026-12-03 as a project closed with Bitwig). Then the strip is left as it
+    * is: Bitwig is closing anyway. A widget out of a window (no flag) is disposed as before.
+    */
+   private static boolean disposable(dve widget) {
+      try {
+         if (!widget.ZTl() || widget.Wov() instanceof duG) {
+            return true;
+         }
+         ProjectPreview.log("Bitwig's preview strip left as it is: its window is closing", null);
+         return false;
+      } catch (Throwable t) {
+         return false;
       }
    }
 
@@ -408,7 +434,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
        */
       void release() {
          try {
-            if (!content.L_()) {
+            if (!content.L_() && disposable(content)) {
                content.iy_();
             }
          } catch (Throwable t) {
@@ -608,6 +634,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             moveTrying(from, to);
          }
          ProjectPreview.log("take renamed: " + old.getName() + " -> " + target.getName(), null);
+         try {
+            Recordings.renamed(old, target);                           // its star goes with it
+         } catch (Throwable t) {
+            ProjectPreview.log("couldn't move the star of " + old.getName() + " to its new name", t);
+         }
          ProjectPreview.ui(this::relook);
       } catch (Throwable t) {
          ProjectPreview.log("couldn't rename the take " + old.getName() + " to " + target.getName(), t);
@@ -814,7 +845,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       return false;
    }
 
-   /** Whether two lists of takes are the same: the same files, names, dates, lengths, sizes and times. */
+   /** Whether two lists of takes are the same: the same files, names, dates, lengths, sizes, times and stars. */
    private static boolean same(List<Recordings.Take> a, List<Recordings.Take> b) {
       if (a.size() != b.size()) {
          return false;
@@ -823,7 +854,8 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          Recordings.Take x = a.get(i);
          Recordings.Take y = b.get(i);
          if (!x.file.equals(y.file) || !x.name.equals(y.name) || !x.when.equals(y.when)
-               || Double.compare(x.seconds, y.seconds) != 0 || !x.version().equals(y.version())) {
+               || Double.compare(x.seconds, y.seconds) != 0 || !x.version().equals(y.version())
+               || x.favourite != y.favourite) {
             return false;
          }
       }
@@ -898,6 +930,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          newer.t_(n > fit);
          older.t_(n > fit);
          dWb rows = dWb.UNj(0);                                        // a column of takes
+         List<Object[]> stars = new ArrayList<>();                     // {star, starred}: tinted once shown
          if (n == 0) {
             rows.HL(dnF.cfM(Panel.small(looked ? "None yet: record one with REC." : "…"), 0, 0, 4, 0));
          }
@@ -914,14 +947,56 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             dWb lines = dWb.UNj(1);                                    // a column: the name, then that row
             lines.HL(Panel.text(take.name));                           // cut with an ellipsis when too long
             lines.HL(below);
-            dWb row = dWb.IwV(6);                                      // a row: icon, the lines
+            dAa star = dAa.mtS();
+            star.TMF(take.favourite ? "favorite_on.svg" : "favorite_off.svg");   // the browser's own stars
+            star.Hnt(() -> star(take));
+            star.tp2(HOVER);
+            stars.add(new Object[] {star, take.favourite});
+            dWb row = dWb.IwV(6);                                      // a row: icon, the lines, the star
             row.HL(new Panel.Box(play, PLAY_WIDTH, ROW_HEIGHT));       // every icon in one column
             row.cfM(lines, 1.0f);                                      // the rest of the width
+            row.HL(new Panel.Box(star, STAR_WIDTH, ROW_HEIGHT));       // at the right, beside the name
             rows.HL(new TakeRow(take, row));                           // each take as tall; right-click: Rename…
          }
          list.cfM(rows);
+         tint(stars);
       } catch (Throwable t) {
          ProjectPreview.once("the takes list", t);
+      }
+   }
+
+   /**
+    * A take's star clicked: the take is starred, or unstarred, in its folder's favourites.txt (on the files
+    * thread); the takes are looked for again, and the rows follow.
+    */
+   private void star(Recordings.Take take) {
+      try {
+         boolean on = !take.favourite;
+         ProjectPreview.files(() -> {
+            try {
+               Recordings.star(take.file, on);
+            } catch (Throwable t) {
+               ProjectPreview.log("couldn't " + (on ? "star " : "unstar ") + take.file, t);
+               ProjectPreview.ui(() -> notice("Couldn't " + (on ? "star" : "unstar") + ": see Bitwig's log"));
+            }
+            ProjectPreview.ui(this::relook);
+         });
+      } catch (Throwable t) {
+         ProjectPreview.once("starring a take", t);
+      }
+   }
+
+   /** The stars, once shown: the accent for a starred take, grey for the others (as the record icon). */
+   private void tint(List<Object[]> stars) {
+      try {
+         eff colours = jl_().BAa();
+         eeY accent = colours.cfM("Accent (default)");
+         for (Object[] s : stars) {
+            boolean starred = (Boolean) s[1];
+            ((dAa) s[0]).VpW().setValue(starred && accent != null ? accent : colours.Dah());   // icon_color_style
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the stars' colour", t);
       }
    }
 

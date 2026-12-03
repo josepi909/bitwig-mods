@@ -3,7 +3,7 @@
   "mod": {
     "id": "project-preview",
     "name": "Project: Project Preview",
-    "version": "0.1.0-dev.13",
+    "version": "0.1.0-dev.16",
     "author": "josepi909",
     "description": "Click a project on the Dashboard to see what's in it without opening it: its tempo and key, its arrangement and clip launcher at a glance, its artwork, your notes and a task list, and its master recordings, which you can play, rename and record. Notes and tasks are plain text files beside the project. The .bwproject is never changed. Beta, tested on macOS.",
     "area": "Dashboard",

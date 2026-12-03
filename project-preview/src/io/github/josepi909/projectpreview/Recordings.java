@@ -35,14 +35,16 @@ final class Recordings {
       final double seconds;
       final long size;                       // the file's size and time as listed: a take being recorded
       final long modified;                   // ... changes both
+      final boolean favourite;               // starred: its file name is in the folder's favourites.txt
 
-      Take(File file, String name, String when, double seconds, long size, long modified) {
+      Take(File file, String name, String when, double seconds, long size, long modified, boolean favourite) {
          this.file = file;
          this.name = name;
          this.when = when;
          this.seconds = seconds;
          this.size = size;
          this.modified = modified;
+         this.favourite = favourite;
       }
 
       /** The file's size and time as listed, as one word: a take written to since has another. */
@@ -75,6 +77,7 @@ final class Recordings {
          if (files == null) {
             return takes;
          }
+         java.util.Set<String> stars = new java.util.HashSet<>(favourites(folder));
          List<Object[]> keyed = new ArrayList<>();                     // {sort key, file, name, when}
          for (File f : files) {
             String n = f.getName();
@@ -106,12 +109,76 @@ final class Recordings {
          keyed.sort(Comparator.comparing((Object[] k) -> (String) k[0]).reversed());
          for (Object[] k : keyed) {
             File f = (File) k[1];
-            takes.add(new Take(f, (String) k[2], (String) k[3], seconds(f), f.length(), f.lastModified()));
+            takes.add(new Take(f, (String) k[2], (String) k[3], seconds(f), f.length(), f.lastModified(),
+                  stars.contains(f.getName())));
          }
       } catch (Throwable t) {
          ProjectPreview.once("finding master recordings", t);
       }
       return takes;
+   }
+
+   /** The file in a master-recordings folder that lists its starred takes, one file name a line. */
+   static final String FAVOURITES = "favourites.txt";
+
+   /**
+    * The file names a master-recordings folder's favourites.txt lists (blank lines and lines starting with
+    * "#" skipped), in its order; none when it isn't there or can't be read.
+    */
+   static List<String> favourites(File folder) {
+      List<String> names = new ArrayList<>();
+      try {
+         File list = new File(folder, FAVOURITES);
+         if (list.isFile()) {
+            for (String line : java.nio.file.Files.readAllLines(list.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+               String name = line.strip();
+               if (!name.isEmpty() && !name.startsWith("#") && !names.contains(name)) {
+                  names.add(name);
+               }
+            }
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("reading a favourites.txt", t);
+      }
+      return names;
+   }
+
+   /**
+    * Stars a take, or unstars it: its file name is added to, or taken from, its folder's favourites.txt,
+    * which goes when nothing is left in it. Written whole to a passing file first, then moved over the old
+    * one, so a half-written list is never read. For the files thread.
+    */
+   static void star(File take, boolean on) throws java.io.IOException {
+      File folder = take.getParentFile();
+      List<String> names = favourites(folder);
+      names.remove(take.getName());
+      if (on) {
+         names.add(take.getName());
+      }
+      write(folder, names);
+   }
+
+   /** A take was renamed: its star, if it had one, goes with it. For the files thread. */
+   static void renamed(File old, File target) throws java.io.IOException {
+      File folder = old.getParentFile();
+      List<String> names = favourites(folder);
+      int at = names.indexOf(old.getName());
+      if (at >= 0) {
+         names.set(at, target.getName());
+         write(folder, names);
+      }
+   }
+
+   private static void write(File folder, List<String> names) throws java.io.IOException {
+      java.nio.file.Path list = new File(folder, FAVOURITES).toPath();
+      if (names.isEmpty()) {
+         java.nio.file.Files.deleteIfExists(list);
+         return;
+      }
+      java.nio.file.Path passing = new File(folder, FAVOURITES + ".writing").toPath();
+      java.nio.file.Files.write(passing, (String.join("\n", names) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      java.nio.file.Files.move(passing, list, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
    }
 
    /**

@@ -6,7 +6,7 @@ notes and tasks for it, and its master recordings, which you can play, rename an
 
 **Beta.** Tested on macOS only so far. Reports from Windows and Linux are very welcome.
 
-![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings and arrangement](images/dashboard.png)
+![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings with their stars, and the arrangement band with its three tabs](images/dashboard.png)
 
 ## On the Dashboard
 
@@ -28,6 +28,10 @@ the list, and clicking another shows it:
   `master-recordings`), newest first, with each take's name, date and length.
   - Click a take's play icon to play it, again to stop. With a project open, takes play in Bitwig's own preview
     strip under the list (click the waveform to play from there).
+  - The player keeps working while a project is loading in Bitwig, so you can listen to the takes while
+    you wait. A take clicked before the strip is ready plays as soon as it is.
+  - Click a take's **star** to mark it as a favourite, again to unmark it. Stars stay with the takes (in
+    a `favourites.txt` in `master-recordings`) and follow a take through Rename….
   - **Right-click a take → Rename…** to rename it. The date the recorder adds stays on the file. A name
     another take has, or one that can't be a file name, is refused with the reason.
 
@@ -35,15 +39,31 @@ the list, and clicking another shows it:
 
   - **Record**, across the bottom, runs the master recorder of the project open in the window (and starts
     the transport if it's stopped). It shows when the clicked project is in that project's folder.
+
+    ![Bitwig's preview strip playing a take, with the Record button under it](images/record-strip.png)
+
 - **The arrangement band**, across the page: one thin lane per track with clips in the arranger, in the
   tracks' colours, with bar numbers, the cue markers, and the length in bars and minutes.
 
-  ![The arrangement band: a lane per track, cue markers along the top, bar numbers along the bottom](images/arrangement-band.png)
+  ![The arrangement band: the Arrangement, Launcher-H and Launcher-V tabs, a lane per track in its colour, cue markers along the top, bar numbers along the bottom](images/arrangement-band.png)
+  <br>
 
-  Its **Launcher** tab shows the clip launcher instead: a row per track with launcher clips, a column per
-  scene that has clips (each with its own number below and its name on top; empty scenes are left out),
-  and how many clips there are in how many scenes. The tab you pick stays picked until Bitwig quits. A project with clips in only
-  one of the two shows that one.
+- **The launcher tabs**: **Launcher-H** and **Launcher-V** show the project's clip launcher instead of its
+  arrangement, laid out the two ways Bitwig shows it. Scenes with no clips are hidden, so the scene
+  numbers can skip (1, 3, 5…). The top right counts the clips and the scenes they're in.
+  - **Launcher-H**, as Bitwig's Arranger shows it: a row per track with launcher clips, a column per
+    scene, each scene's number below and its name on top.
+
+    ![The Launcher-H tab: a row per track, a column per scene with clips, scene names along the top](images/launcher-h-band.png)
+
+  - **Launcher-V**, as Bitwig's Mix view shows it: a column per track, a row per scene, each scene's
+    number and name at the left. With many scenes the band grows taller, up to three times its height,
+    and past that the rows get thinner, with fewer of them labelled.
+
+    ![The Launcher-V tab: a column per track, a row per scene with clips, scene numbers and names at the left](images/launcher-v-band.png)
+
+  The tab you pick stays picked until Bitwig quits. A project with clips in only the arranger or only the
+  launcher shows that one.
 
 ## Files it keeps beside your projects
 
@@ -55,6 +75,7 @@ backs up with the project:
 | `<project>.notes.txt` | your notes, plain text | when you type notes; removed when you empty them |
 | `<project>.tasks.txt` | your tasks, as a Markdown checklist (`- [ ]`, `- [x]`) | when you add a task |
 | `<project>.artwork.png` / `.jpg` | the project's artwork | when you choose or drop one |
+| `master-recordings/favourites.txt` | the starred takes' file names, one a line | when you star a take; removed when none is starred |
 
 `<project>` is the `.bwproject` file's name. Notes and tasks open in any text editor (a task list
 changed there shows in Bitwig at once; notes, the next time the project is clicked). **Rename…** renames
@@ -66,11 +87,22 @@ the take's `.wav` file in `master-recordings`.
   6.1.7; prepared without starting Bitwig on 6.1 and 6.1.10.
 - Patchbay with BML 0.36. No frameworks are needed.
 
+## Projects from older Bitwig versions
+
+The preview reads the project file as it is, whichever Bitwig saved it (the band's top right says
+which):
+
+| Saved in | What shows |
+|---|---|
+| Bitwig 6 | All of it: tempo and key, the arrangement and launcher in the tracks' colours, cue markers. |
+| Bitwig 4 and 5 | Tempo, and the arrangement and launcher in the tracks' colours. No key: Bitwig added the project key in 6.0. |
+| Bitwig 3 or older | The band asks you to open the project and save it in Bitwig 6; then it shows like any other. |
+
+Notes, tasks, artwork and master recordings are files beside the project, so they work for a project
+from any version.
+
 ## Known limits
 
-- Projects saved by an older Bitwig (before 6.0) have no key: Bitwig added the project key in 6.0. Their
-  tempo and arrangement show from Bitwig 4.1 on; for a project saved by an older Bitwig still, open it and
-  save it in Bitwig 6 to see them.
 - Tracks without a colour of their own draw grey in the band.
 - Projects using Bitwig's encrypted content aren't read.
 

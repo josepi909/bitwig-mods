@@ -67,6 +67,8 @@ final class Panel {
    private Band shownBand;                      // the band shown: its colours, once found, go to the next
    /** The band's view last picked with its tabs: the launcher (true) or the arrangement; kept while Bitwig runs. */
    private static boolean launcherPicked;
+   /** Which launcher view was last picked: Launcher-V, as Bitwig's Mix view (true), or Launcher-H, as its Arranger. */
+   private static boolean verticalPicked;
    private dve area;                            // all of it: the info line, the facts and the band, framed
    private File showing;                        // the project shown (null while a click is being read)
    private volatile int clicks;                 // counts the clicks (on the UI thread): a read for an older one is let be
@@ -141,15 +143,16 @@ final class Panel {
          shownNote = info.arrangerReadable() ? "No clips in the launcher."
                : "Open this project and save it in Bitwig 6 to see its launcher.";
       }
-      Band drawn = new Band(file, info, shownNote, colours, launcher, this::refreshBand);
+      Band drawn = new Band(file, info, shownNote, colours, launcher, launcher && verticalPicked, this::refreshBand);
       dWb box = dWb.UNj(4);
       dWb top = dWb.IwV(16);                                           // a row: the tabs at the left, the extent at the right
       dWb tabs = dWb.IwV(14);
       if (info == null || !info.documentRead) {
          tabs.HL(new Tab("Arrangement", true, null));
       } else {
-         tabs.HL(tab("Arrangement", !launcher, arranged, false, drawn, note));
-         tabs.HL(tab("Launcher", launcher, launched, true, drawn, note));
+         tabs.HL(tab("Arrangement", !launcher, arranged, false, false, drawn, note));
+         tabs.HL(tab("Launcher-H", launcher && !verticalPicked, launched, true, false, drawn, note));
+         tabs.HL(tab("Launcher-V", launcher && verticalPicked, launched, true, true, drawn, note));
       }
       top.HL(tabs);
       top.JJY();                                                       // the row takes the page's width: the rest goes right
@@ -172,14 +175,18 @@ final class Panel {
    }
 
    /** One of the band's tabs: the one shown, another to click, or another with no clips (not clickable). */
-   private Tab tab(String name, boolean shown, boolean clips, boolean toLauncher, Band drawn, String note) {
-      return new Tab(name, shown, shown || !clips ? null : () -> pick(toLauncher, drawn, note));
+   private Tab tab(String name, boolean shown, boolean clips, boolean toLauncher, boolean vertical, Band drawn,
+                   String note) {
+      return new Tab(name, shown, shown || !clips ? null : () -> pick(toLauncher, vertical, drawn, note));
    }
 
    /** A tab clicked: that view, remembered, and the band again with it (and with the colours found so far). */
-   private void pick(boolean toLauncher, Band drawn, String note) {
+   private void pick(boolean toLauncher, boolean vertical, Band drawn, String note) {
       try {
          launcherPicked = toLauncher;
+         if (toLauncher) {
+            verticalPicked = vertical;
+         }
          if (drawn == shownBand && drawn.info != null) {
             band(drawn.file, drawn.info, note, drawn.trackColours);
          }
@@ -828,27 +835,33 @@ final class Panel {
    /**
     * The arranger at a glance, across the page: on a dark canvas one thin lane per track that has arranger
     * clips (in the track list's order), its clips as blocks; the cue markers as accent lines with their
-    * names above; bar numbers below. Or the launcher: one row per track that has launcher clips, one column
-    * per scene that has clips (empty scenes left out), its clips as blocks; the scenes' names above, their
-    * numbers below. Everything is painted here. It has no children, so it states its own
-    * sizes: a fixed height, any width (a box's sizes otherwise come only from its content).
+    * names above; bar numbers below. Or the launcher, two ways: Launcher-H as Bitwig's Arranger has it (a
+    * row per track with launcher clips, a column per scene with clips, names above, numbers below), or
+    * Launcher-V as its Mix view has it (a column per track, a row per scene, numbers and names at the left);
+    * empty scenes are left out. Everything is painted here. It has no children, so it states its own sizes:
+    * a fixed height (Launcher-V's grows with its scenes), any width (a box's sizes otherwise come only from
+    * its content).
     */
    static final class Band extends dWb {
       private static final long HEIGHT = 124;
       private static final long NAMES = 14;          // the cue names' row
       private static final long RULER = 14;          // the bar numbers' row
+      private static final long SCENE = 12;          // a launcher row, wanted: as tall as its label
+      private static final long TALLEST = 3 * HEIGHT;   // the launcher's band, at the most
       private final File file;                       // the project (null: nothing to show)
       private final ProjectInfo info;                // null: nothing to show
       private final String note;                     // shown when there are no lanes
       private final boolean launcher;                // the launcher's view, not the arrangement's
       private final int[] trackColours;              // each track's colour (0: none), or null
+      private final boolean vertical;                // the launcher as the Mix view has it (Launcher-V)
+      private final long height;                     // HEIGHT, or Launcher-V's (see launcherHeight)
       private final java.util.function.Consumer<File> stale;   // told when the file was saved since
       private boolean staleTold;
       private long lookedAt;                          // when the file was last looked at
       private boolean looking;                        // a look at the disk is under way, off the UI thread
 
       /** The colours as read from the project file, or null. */
-      Band(File file, ProjectInfo info, String note, int[] colours, boolean launcher,
+      Band(File file, ProjectInfo info, String note, int[] colours, boolean launcher, boolean vertical,
            java.util.function.Consumer<File> stale) {
          super();
          this.file = file;
@@ -857,23 +870,34 @@ final class Panel {
          this.note = note == null ? "" : note;
          this.launcher = launcher;
          this.trackColours = colours;
+         this.vertical = launcher && vertical;
+         this.height = this.vertical ? launcherHeight(info) : HEIGHT;
          FzB(IBe.cfM);
          H_();
       }
 
+      /**
+       * The launcher's height: a row of SCENE for each scene with clips, at least the arrangement's height and
+       * at most TALLEST (the rows thin out past that).
+       */
+      private static long launcherHeight(ProjectInfo info) {
+         int rows = info == null ? 0 : info.usedScenes().length;
+         return Math.max(HEIGHT, Math.min(TALLEST, rows * SCENE + 8));
+      }
+
       @Override
       public tfK mL_() {                                            // the smallest size
-         return new tfK(0, eLY(HEIGHT));
+         return new tfK(0, eLY(height));
       }
 
       @Override
       public tfK iH_() {                                            // the preferred size
-         return new tfK(eLY(WIDTH), eLY(HEIGHT));
+         return new tfK(eLY(WIDTH), eLY(height));
       }
 
       @Override
       public tfK nj_() {                                            // the largest size
-         return new tfK(Long.MAX_VALUE, eLY(HEIGHT));
+         return new tfK(Long.MAX_VALUE, eLY(height));
       }
 
       @Override
@@ -938,8 +962,12 @@ final class Panel {
          if (font != null) {
             g.cfM(font);
          }
+         if (launcher && vertical) {
+            paintLauncherV(g, u, w, h, canvas, block, grid, text, font, ascent);
+            return;
+         }
          if (launcher) {
-            paintLauncher(g, u, w, h, canvas, block, grid, text, font, ascent);
+            paintLauncherH(g, u, w, h, canvas, block, grid, text, font, ascent);
             return;
          }
 
@@ -1023,12 +1051,13 @@ final class Panel {
       }
 
       /**
-       * The launcher: a column per scene that has a clip (empty scenes left out; each keeps its number), at
-       * most 72 px wide, from the left, on a canvas only as wide as the columns; a row per track with
-       * launcher clips, a block for each clip; the scenes' names above, their numbers below.
+       * Launcher-H, the launcher as Bitwig's Arranger has it: a column per scene that has a clip (empty
+       * scenes left out; each keeps its number), at most 72 px wide, from the left, on a canvas only as wide
+       * as the columns; a row per track with launcher clips, a block for each clip; the scenes' names above,
+       * their numbers below.
        */
-      private void paintLauncher(SYo g, double u, double w, double h, iok canvas, iok block, iok grid, iok text,
-                                 Hpk font, double ascent) {
+      private void paintLauncherH(SYo g, double u, double w, double h, iok canvas, iok block, iok grid, iok text,
+                                  Hpk font, double ascent) {
          int[] used = info == null ? new int[0] : info.usedScenes();
          int columns = used.length;
          Map<Integer, Integer> column = new HashMap<>();
@@ -1103,6 +1132,98 @@ final class Panel {
                }
             }
          }
+      }
+
+      /**
+       * Launcher-V, the launcher as Bitwig's Mix view has it: a column per track with launcher clips (in the
+       * track list's order), at most 72 px wide, from the left of a canvas only as wide as the columns; a row per scene
+       * that has a clip (empty scenes left out; each keeps its number), at most 20 px tall, thinner as there
+       * are more than the band has room for; a block for each clip; at the left, each scene's number and name
+       * (cut to fit), on every row, or on every second or fourth when the rows are too thin for each.
+       */
+      private void paintLauncherV(SYo g, double u, double w, double h, iok canvas, iok block, iok grid, iok text,
+                                  Hpk font, double ascent) {
+         int[] used = info == null ? new int[0] : info.usedScenes();
+         int rows = used.length;
+         int columns = info == null ? 0 : info.launcher.size();
+         if (rows == 0 || columns == 0) {
+            xWe.cfM(g, u, 0, 0, w, h, canvas, canvas, (int) Math.round(3 * u));
+            if (font != null && !note.isEmpty()) {
+               double tw = font.cfM(note).IwV();
+               g.cfM((w - tw) / 2, h / 2 + ascent / 2, note, text);
+            }
+            return;
+         }
+         Map<Integer, Integer> row = new HashMap<>();
+         for (int r = 0; r < rows; r++) {
+            row.put(used[r], r);
+         }
+
+         double numbers = 0, names = 0;                                // the scenes' column: numbers, names
+         if (font != null) {
+            for (int scene : used) {
+               numbers = Math.max(numbers, font.cfM(String.valueOf(scene + 1)).IwV());
+               String name = scene < info.scenes.size() ? info.scenes.get(scene) : "";
+               if (!name.isEmpty()) {
+                  names = Math.max(names, font.cfM(name).IwV());
+               }
+            }
+         }
+         names = Math.min(names, Math.min(140 * u, w / 4));            // longer names are cut
+         double labels = numbers + (names > 0 ? 6 * u + names : 0) + 8 * u;   // and a gap before the canvas
+         double cell = Math.max(u, Math.min((w - labels) / columns, 72 * u));
+         double line = Math.max(u, Math.min(20 * u, Math.floor((h - 8 * u) / rows / u) * u));   // a row, its gap in it
+         double gap = line >= 3 * u ? u : 0;
+         double height = Math.min(h, line * rows + 8 * u);
+         xWe.cfM(g, u, labels, 0, cell * columns, height, canvas, canvas, (int) Math.round(3 * u));
+         for (int c = 1; c < columns && cell >= 4 * u; c++) {
+            xWe.cfM(g, u, labels + c * cell, 0, u, height, grid, grid, 0);   // a faint line between tracks
+         }
+
+         look();
+         double cw = Math.max(u, cell - 3 * u);                        // a gap on each side of the block
+         for (int c = 0; c < columns; c++) {
+            iok fill = fill(info.launcherTracks, c, block);
+            for (int scene : info.launcher.get(c)) {
+               Integer r = row.get(scene);
+               double y = r == null ? h : 4 * u + r * line;
+               if (y + line <= h) {                                    // more rows than room: the rest are left out
+                  xWe.cfM(g, u, labels + c * cell + 2 * u, y, cw, line - gap, fill, fill, (int) Math.round(u));
+               }
+            }
+         }
+
+         if (font != null) {
+            int step = 1;
+            while (step * line < 12 * u && step < 1 << 16) {
+               step *= 2;                                              // labels at least 12 px apart
+            }
+            for (int r = 0; r < rows; r += step) {
+               double y = 4 * u + r * line;
+               if (y + line > h) {
+                  break;
+               }
+               double baseline = y + (line - gap) / 2 + ascent / 2;    // centred on its row
+               String number = String.valueOf(used[r] + 1);
+               g.cfM(numbers - font.cfM(number).IwV(), baseline, number, text);   // right-aligned
+               String name = used[r] < info.scenes.size() ? info.scenes.get(used[r]) : "";
+               if (!name.isEmpty() && names > 0) {
+                  g.cfM(numbers + 6 * u, baseline, cut(font, name, names), text);
+               }
+            }
+         }
+      }
+
+      /** The text, cut to the width with an ellipsis if it is wider. */
+      private static String cut(Hpk font, String s, double width) {
+         if (font.cfM(s).IwV() <= width) {
+            return s;
+         }
+         int n = s.length();
+         while (n > 0 && font.cfM(s.substring(0, n) + "\u2026").IwV() > width) {
+            n--;
+         }
+         return n == 0 ? "" : s.substring(0, n).stripTrailing() + "\u2026";
       }
 
       /** The theme's small font at this widget's scale; null (no text) when it can't be had. */
