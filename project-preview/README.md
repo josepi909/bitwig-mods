@@ -8,7 +8,7 @@ notes and tasks for it, and its master recordings, which you can play, rename an
 [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with **Mods → Add Mod…**.
 Tested on macOS only so far. Reports from Windows and Linux are very welcome.
 
-![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings with their stars, and the arrangement band with its three tabs](images/dashboard.png)
+![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings with their stars and the Record button, and the arrangement band with its three tabs](images/dashboard.png)
 
 ## Using it while you work on a track
 
