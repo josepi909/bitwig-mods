@@ -8,6 +8,16 @@ notes and tasks for it, and its master recordings, which you can play, rename an
 
 ![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings with their stars, and the arrangement band with its three tabs](images/dashboard.png)
 
+## Using it while you work on a track
+
+When you come back to a track after a few days, click it on the Dashboard: the notes say where you
+left off, the tasks say what's still to do, and the band shows how far the arrangement got. Click the older
+versions saved beside it to compare their arrangements and tempo. Open it, and while it loads, play the
+last few master recordings to get your ears back in. As you work, go back to the Dashboard to record a
+take after each change, rename it for what you changed ("less compression"), and star the ones worth
+keeping. Give it artwork, so you know it at a glance. Before you close, tick off what's done, add
+what's next, and leave a line in the notes for next time.
+
 ## On the Dashboard
 
 In Recent Projects, My Projects and My Templates (not Quick Start), the page opens on the top project of
