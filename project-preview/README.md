@@ -4,9 +4,9 @@ A mod for Bitwig Studio (through Patchbay). Click a project on the Dashboard and
 shows what's in it, without opening it: its tempo and key, its arrangement and clip launcher at a glance, its artwork, your
 notes and tasks for it, and its master recordings, which you can play, rename and record.
 
-**Beta, being tested.** It isn't listed in Patchbay yet: download its ZIP from
-[Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with **Mods → Add Mod…**.
-Tested on macOS only so far. Reports from Windows and Linux are very welcome.
+**Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
+from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
+**Mods → Add Mod…**. Tested on macOS and Windows. Reports from Linux are very welcome.
 
 ![The preview at the bottom of the Dashboard: the project's tempo and key, artwork, notes, tasks, master recordings with their stars and the Record button, and the arrangement band with its three tabs](images/dashboard.png)
 
@@ -96,7 +96,7 @@ the take's `.wav` file in `master-recordings`.
 ## Needs
 
 - Bitwig Studio 6.1 to 6.1.4, 6.1.7 or 6.1.10: the 6.1 versions Patchbay supports. Tested in Bitwig
-  6.1.7; prepared without starting Bitwig on 6.1 and 6.1.10.
+  6.1.7 and 6.1.10; prepared without starting Bitwig on 6.1.
 - Patchbay with BML 0.36. No frameworks are needed.
 
 ## Projects from older Bitwig versions
