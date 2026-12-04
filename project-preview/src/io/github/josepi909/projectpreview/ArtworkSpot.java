@@ -83,7 +83,15 @@ final class ArtworkSpot extends dWb {
       } else {
          buttons = null;
       }
-      if (image == null && project != null) {                           // how to add one
+      if (image == null && project != null && size < 100) {             // how to add one, in a small square: a
+         dWb button = dWb.IwV(0);                                       // camera with a plus in the middle (a drop
+         button.JJY();                                                  // works too); a + until dev.19
+         button.HL(new Camera(icon("checkbox_off.svg", this::choose))); // Bitwig's: draws nothing (ours is drawn)
+         button.JJY();
+         JJY();
+         HL(button);
+         JJY();
+      } else if (image == null && project != null) {                    // how to add one
          dAa choose = dAa.cfM("Choose…", this::choose);
          dWb button = dWb.IwV(0);                                       // a row: the button in the middle
          button.JJY();
@@ -179,6 +187,125 @@ final class ArtworkSpot extends dWb {
          }
       } catch (Throwable t) {
          ProjectPreview.once("removing artwork", t);
+      }
+   }
+
+   /**
+    * The empty square's button: a camera with a plus, drawn here (Bitwig has no plain picture or camera icon,
+    * only coloured ones), over a button that draws nothing and takes the click. The info line's grey, lighter
+    * while the mouse is over it, as the tasks' crosses. Drawn as Bitwig fills its shapes: a path (nVd, then
+    * moveTo MRY(x,y), lineTo cfM(x,y), closePath E3, a circle MRY(x,y,r), a rounded rectangle Hnt(x,y,w,h,r),
+    * a rectangle MRY(x,y,w,h)), its colour Hnt(iok), fill wGc (as aod: MRY(DDDD), Hnt(iok), wGc).
+    */
+   private static final class Camera extends dWb {
+      private static final long WIDTH = 30;                             // logical px
+      private static final long HEIGHT = 26;
+      private static final double SCALE = 1.15;                         // the drawing's units to logical px
+      private boolean over;                                             // the mouse is over it
+
+      Camera(dve button) {
+         super();
+         FzB(IBe.MRY);                                                  // a column: the button, filling it
+         H_();
+         HL(button);
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(eLY(WIDTH), eLY(HEIGHT));
+      }
+
+      @Override
+      public tfK iH_() {
+         return mL_();
+      }
+
+      @Override
+      public tfK nj_() {
+         return mL_();
+      }
+
+      @Override
+      public void cfM(SYo g) {
+         super.cfM(g);                                                  // the button, under the camera
+         try {
+            draw(g);
+         } catch (Throwable t) {
+            ProjectPreview.once("the artwork's camera", t);
+         }
+      }
+
+      /** In units of a 24-wide drawing: the body, its top, the lens, and the plus in a ring at the top right. */
+      private void draw(SYo g) {
+         double u = g.cfM(1000L) / 1000.0;                              // one pixel at the drawing's scale
+         iok grey = jl_().BAa().Dah().cfM(this);                        // the info line's grey
+         iok back = Panel.colour(this, Panel.FILL);                     // the square's own grey: the cut-outs
+         if (grey == null || back == null) {
+            return;
+         }
+         iok ink = over ? grey.cfM(new iok(0xFFFFFFFF), 0.6f) : grey;
+         double k = SCALE * u;
+         double ox = Sxo() / 2 - 13.35 * k;                             // the drawing's middle (x 2 to 24.7,
+         double oy = yiX() / 2 - 10.4 * k;                              // y 0.8 to 20) at the box's middle
+         g.nVd();                                                       // the top, where the shutter is
+         g.MRY(ox + 6 * k, oy + 8 * k);
+         g.cfM(ox + 7.5 * k, oy + 5.2 * k);
+         g.cfM(ox + 12.5 * k, oy + 5.2 * k);
+         g.cfM(ox + 14 * k, oy + 8 * k);
+         g.E3();
+         fill(g, ink);
+         g.nVd();                                                       // the body
+         g.Hnt(ox + 2 * k, oy + 7.5 * k, 17 * k, 12.5 * k, 2 * k);
+         fill(g, ink);
+         circle(g, ox + 10.5 * k, oy + 13.8 * k, 4.2 * k, back);        // the lens: a ring
+         circle(g, ox + 10.5 * k, oy + 13.8 * k, 2.7 * k, ink);
+         circle(g, ox + 19.5 * k, oy + 6 * k, 5.2 * k, back);           // the plus: a gap round it,
+         circle(g, ox + 19.5 * k, oy + 6 * k, 4.2 * k, ink);            // ... its disc,
+         double bar = 1.6 * k, arm = 2.4 * k;
+         g.nVd();                                                       // ... and the plus cut out of it
+         g.MRY(ox + 19.5 * k - bar / 2, oy + 6 * k - arm, bar, 2 * arm);
+         fill(g, back);
+         g.nVd();
+         g.MRY(ox + 19.5 * k - arm, oy + 6 * k - bar / 2, 2 * arm, bar);
+         fill(g, back);
+      }
+
+      private static void circle(SYo g, double x, double y, double r, iok colour) {
+         g.nVd();
+         g.MRY(x, y, r);
+         fill(g, colour);
+      }
+
+      private static void fill(SYo g, iok colour) {
+         g.Hnt(colour);
+         g.wGc();
+      }
+
+      /** Bitwig sends the mouse's entering and leaving (dJJ, dJL) only to a widget that asks for them. */
+      @Override
+      public boolean iD_() {
+         return true;
+      }
+
+      @Override
+      public void cfM(dJJ entered) {                                    // protected in Bitwig; public in the compile jar
+         super.cfM(entered);
+         light(true);
+      }
+
+      @Override
+      public void cfM(dJL left) {
+         super.cfM(left);
+         light(false);
+      }
+
+      private void light(boolean on) {
+         try {
+            over = on;
+            jbi();                                                      // drawn again
+         } catch (Throwable t) {
+            ProjectPreview.once("the artwork's camera hover", t);
+         }
       }
    }
 

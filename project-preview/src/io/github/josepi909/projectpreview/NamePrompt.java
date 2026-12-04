@@ -30,6 +30,19 @@ final class NamePrompt {
     * name won't do (shown under the field, the dialog kept open: a file of that name is there already, say).
     */
    static void ask(dve owner, String title, String initial, Function<String, String> ok) {
+      prompt(owner, title, "Name:", initial, true, ok);
+   }
+
+   /**
+    * Asks for a line of text (a task's, say): the same prompt, the answer only trimmed (and kept on one line),
+    * not checked as a file name. {@code ok} answers null to close the dialog, or why the text won't do.
+    */
+   static void askText(dve owner, String title, String label, String initial, Function<String, String> ok) {
+      prompt(owner, title, label, initial, false, ok);
+   }
+
+   private static void prompt(dve owner, String title, String label, String initial, boolean fileName,
+         Function<String, String> ok) {
       try {
          dtX dialog = dtX.ycx();
          dialog.MJ(title);
@@ -48,7 +61,7 @@ final class NamePrompt {
          dWO grid = dWO.xcy();                                         // a label and the field, side by side
          grid.AVR().IwV(10);
          grid.SI().IwV(10);
-         grid.cfM(dut.UNj("Name:"), 0, 0);
+         grid.cfM(dut.UNj(label), 0, 0);
          grid.cfM(field, 1, 0);
          dnI message = dnI.meo();                                      // why a name won't do, under the field
          message.cfM(dut.UNj(" "));
@@ -60,8 +73,10 @@ final class NamePrompt {
                if (button == dtY.MRY.ordinal()) {                      // Cancel
                   return true;
                }
-               String name = clean(String.valueOf(field.VpW()));
-               String why = name.isEmpty() ? "Type a name."
+               String typed = String.valueOf(field.VpW());
+               String name = fileName ? clean(typed) : typed.replace('\n', ' ').replace('\r', ' ').strip();
+               String why = name.isEmpty() ? (fileName ? "Type a name." : "Type some text.")
+                     : !fileName ? ok.apply(name)
                      : name.startsWith(".") ? "A name can't start with a dot."
                      : !pYi.iHb(name) ? "That can't be a file name."             // iHb: a usable file name
                      : RESERVED.matcher(name).matches() ? "Windows keeps that name for itself."

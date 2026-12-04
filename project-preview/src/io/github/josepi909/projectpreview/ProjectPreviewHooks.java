@@ -3,9 +3,11 @@ package io.github.josepi909.projectpreview;
 import bitwig.obf.VGL;                                                  // a value change: the list's new selection
 import bitwig.obf.aBg;                                                  // the Dashboard's projects page (Recent, My Projects, My Templates)
 import bitwig.obf.aBl;                                                  // the Dashboard
+import bitwig.obf.dSG;                                                  // a scroll bar
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dXA;                                                  // a fixed gap in a row or column
 import bitwig.obf.duY;                                                  // a single-line text
+import bitwig.obf.ecR;                                                  // Bitwig's multi-line text editor
 import bitwig.obf.dve;                                                  // a widget
 import bitwig.obf.emX;                                                  // the projects list (a tree list)
 import bitwig.obf.emR;                                                  // a row of the projects list
@@ -15,6 +17,7 @@ import bml.api.Arg;
 import bml.api.At;
 import bml.api.Hook;
 import bml.api.This;
+import com.bitwig.base.geom.IBe;                                        // a direction: across or down
 import com.bitwig.base.io.z2y;                                          // a library path
 import com.bitwig.flt.library.metadata.master.iyP;                      // a project's library entry
 
@@ -102,6 +105,10 @@ public final class ProjectPreviewHooks {
    public static void infoFill(@This aBg page) {
       try {
          FILLING.set(new WeakReference<>(page));
+         Panel panel = panel(page);
+         if (panel != null) {
+            panel.footerClear();                                       // the date and path, filled as they come
+         }
       } catch (Throwable t) {
          ProjectPreview.once("noting the info line being filled", t);
       }
@@ -146,6 +153,70 @@ public final class ProjectPreviewHooks {
       }
    }
 
+   /**
+    * The info line's first box (the method's first dWb.MRY(int, dve...), at 33: the project's name over the
+    * row for its author and tags): on a page with the preview, the name in a row with the project's key
+    * beside it (Panel.titleRow). Other pages keep Bitwig's.
+    */
+   @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
+         at = At.REPLACE_CALL, callOwner = dWb.class, call = "MRY(I[Ldve;)LdWb;", occurrence = 1, id = "info-title")
+   public static dWb infoTitle(int gap, dve[] children) {
+      dve[] parts = children;
+      try {
+         aBg page = page(FILLING);
+         Panel panel = page == null ? null : panel(page);
+         if (panel != null && children != null && children.length > 0 && children[0] != null) {
+            parts = children.clone();
+            parts[0] = panel.titleRow(children[0]);
+         }
+      } catch (Throwable t) {
+         parts = children;
+         ProjectPreview.once("the key beside the name", t);
+      }
+      return dWb.MRY(gap, parts);                                      // Bitwig's own box
+   }
+
+   /** Whether the project whose info line is being filled has no tags, on a page with the preview (for infoTags). */
+   private static final ThreadLocal<Boolean> NO_TAGS = new ThreadLocal<>();
+
+   /**
+    * The project's tags, as the info line reads them (the method's only iyP.ij_, at 172): Bitwig's, noted
+    * as none on a page with the preview when there are none.
+    */
+   @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
+         at = At.REPLACE_CALL, callOwner = iyP.class, call = "ij_()Ljava/lang/String;", occurrence = 1,
+         id = "info-tags-text")
+   public static String infoTagsText(iyP entry) {
+      String tags = entry.ij_();                                       // Bitwig's own read
+      try {
+         aBg page = page(FILLING);
+         NO_TAGS.set(page != null && panel(page) != null && (tags == null || tags.isBlank()));
+      } catch (Throwable t) {
+         NO_TAGS.remove();
+         ProjectPreview.once("the info line's tags", t);
+      }
+      return tags;
+   }
+
+   /**
+    * The tags' add to the info line (the method's 2nd dWb.HL, at 178): with no tags, on a page with the
+    * preview, left out (Bitwig adds an empty label, an empty line under the name). Other pages keep it.
+    */
+   @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
+         at = At.REPLACE_CALL, callOwner = dWb.class, call = "HL(Ldve;)V", occurrence = 2, id = "info-tags")
+   public static void infoTags(dWb row, dve tags) {
+      boolean skip = false;
+      try {
+         skip = Boolean.TRUE.equals(NO_TAGS.get());
+         NO_TAGS.remove();
+      } catch (Throwable t) {
+         ProjectPreview.once("the info line's tags line", t);
+      }
+      if (!skip) {
+         row.HL(tags);                                                 // Bitwig's own add
+      }
+   }
+
    /** The selected project's path, noted while a page with the preview fills its info line (for infoPath). */
    private static final ThreadLocal<String> PATH = new ThreadLocal<>();
 
@@ -168,24 +239,52 @@ public final class ProjectPreviewHooks {
    }
 
    /**
-    * The path's add to the info line (the method's 4th dWb.HL, at 270): on a page with the preview, the path
-    * wraps onto as many lines as it needs instead of being cut. Other pages keep Bitwig's one line.
+    * The modified date's add to the info line (the method's 3rd dWb.HL, at 239): on a page with the preview,
+    * in the footer under the arrangement instead. Other pages keep it.
+    */
+   @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
+         at = At.REPLACE_CALL, callOwner = dWb.class, call = "HL(Ldve;)V", occurrence = 3, id = "info-modified")
+   public static void infoModified(dWb column, dve line) {
+      boolean moved = false;
+      try {
+         aBg page = page(FILLING);
+         Panel panel = page == null ? null : panel(page);
+         if (panel != null) {
+            moved = panel.footerModified(line);
+         }
+      } catch (Throwable t) {
+         moved = false;
+         ProjectPreview.once("the info line's date", t);
+      }
+      if (!moved) {
+         column.HL(line);                                              // Bitwig's own add
+      }
+   }
+
+   /**
+    * The path's add to the info line (the method's 4th dWb.HL, at 270): on a page with the preview, in the
+    * footer under the arrangement instead (the magnifier beside the name shows it in Finder). Other pages
+    * keep Bitwig's one line.
     */
    @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
          at = At.REPLACE_CALL, callOwner = dWb.class, call = "HL(Ldve;)V", occurrence = 4, id = "info-path")
    public static void infoPath(dWb column, dve line) {
-      dve added = line;
+      boolean moved = false;
       try {
-         String path = PATH.get();
+         boolean ours = PATH.get() != null;
          PATH.remove();
-         if (path != null) {
-            added = Panel.wrapped(path);
+         aBg page = ours ? page(FILLING) : null;
+         Panel panel = page == null ? null : panel(page);
+         if (panel != null) {
+            moved = panel.footerPath(line);
          }
       } catch (Throwable t) {
-         added = line;
-         ProjectPreview.once("the info line's wrapped path", t);
+         moved = false;
+         ProjectPreview.once("the info line's path", t);
       }
-      column.HL(added);                                                // Bitwig's own add
+      if (!moved) {
+         column.HL(line);                                              // Bitwig's own add
+      }
    }
 
    /**
@@ -292,5 +391,34 @@ public final class ProjectPreviewHooks {
       } catch (Throwable t) {
          ProjectPreview.once("following the selection", t);
       }
+   }
+
+   /**
+    * The two scroll bars Bitwig's multi-line editor makes as it is set up (ecR.MRY(ecL), its two
+    * dSG.cfM(IBe): up-and-down first, then across): for the notes card's editor, thin ones that don't widen
+    * under the mouse, as the takes' and tasks' lists have (Scrolling.Bar); only while NotesEditor is making
+    * its editor (NotesEditor.making). Every other editor in Bitwig gets Bitwig's own.
+    */
+   @Hook(target = ecR.class, method = "MRY(LecL;)V", at = At.REPLACE_CALL, callOwner = dSG.class,
+         call = "cfM(Lcom/bitwig/base/geom/IBe;)LdSG;", occurrence = 1, id = "notes-bar-down")
+   public static dSG notesBarDown(IBe direction) {
+      return notesBar(direction);
+   }
+
+   @Hook(target = ecR.class, method = "MRY(LecL;)V", at = At.REPLACE_CALL, callOwner = dSG.class,
+         call = "cfM(Lcom/bitwig/base/geom/IBe;)LdSG;", occurrence = 2, id = "notes-bar-across")
+   public static dSG notesBarAcross(IBe direction) {
+      return notesBar(direction);
+   }
+
+   private static dSG notesBar(IBe direction) {
+      try {
+         if (NotesEditor.making()) {
+            return Scrolling.bar(direction);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the notes' scroll bars", t);
+      }
+      return dSG.cfM(direction);                                       // Bitwig's own
    }
 }

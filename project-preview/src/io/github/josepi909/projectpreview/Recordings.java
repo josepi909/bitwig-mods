@@ -169,6 +169,44 @@ final class Recordings {
       }
    }
 
+   /** The Mac's Trash, asked through osascript's bridge to Foundation (NSFileManager.trashItemAtURL), as Finder does. */
+   private static final String MAC_TRASH = "function run(argv) { ObjC.import('Foundation'); "
+         + "var url = $.NSURL.fileURLWithPath(argv[0]); "
+         + "return $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(url, null, null) ? 'trashed' : 'failed'; }";
+   /** Windows' Recycle Bin, through .NET's file system helper; the path comes in an environment variable. */
+   private static final String WINDOWS_TRASH = "Add-Type -AssemblyName Microsoft.VisualBasic; "
+         + "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($env:PROJECT_PREVIEW_TRASH, 'OnlyErrorDialogs', 'SendToRecycleBin')";
+
+   /**
+    * A take moved to the Trash (the Recycle Bin on Windows; gio's trash elsewhere), so it can be put back:
+    * never deleted outright, and left where it is if that fails. Done by the system, not Java (Bitwig's Java
+    * has no Trash, and AWT's isn't for Bitwig's window system). Checked by the file being gone after. For
+    * the files thread: it waits for the system, at most TRASH_WAIT seconds.
+    */
+   static void trash(File take) throws java.io.IOException, InterruptedException {
+      String path = take.getAbsolutePath();
+      String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+      ProcessBuilder command;
+      if (os.contains("mac")) {
+         command = new ProcessBuilder("osascript", "-l", "JavaScript", "-e", MAC_TRASH, path);
+      } else if (os.contains("win")) {
+         command = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TRASH);
+         command.environment().put("PROJECT_PREVIEW_TRASH", path);
+      } else {
+         command = new ProcessBuilder("gio", "trash", path);
+      }
+      Process process = command.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+      if (!process.waitFor(TRASH_WAIT, java.util.concurrent.TimeUnit.SECONDS)) {
+         process.destroy();
+         throw new java.io.IOException("the Trash didn't answer in " + TRASH_WAIT + " seconds");
+      }
+      if (take.exists()) {
+         throw new java.io.IOException("still there after the Trash was asked (exit " + process.exitValue() + ")");
+      }
+   }
+
+   private static final long TRASH_WAIT = 30;
+
    private static void write(File folder, List<String> names) throws java.io.IOException {
       java.nio.file.Path list = new File(folder, FAVOURITES).toPath();
       if (names.isEmpty()) {

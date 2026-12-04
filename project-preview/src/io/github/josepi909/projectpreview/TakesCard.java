@@ -35,10 +35,9 @@ import java.util.WeakHashMap;
  * are): the project folder's takes, newest first, two lines each: a play icon (a stop icon while that take
  * plays) in a column of its own, the take's name (its file's, cut with an ellipsis when too long), and under
  * it the date and time it was recorded, its length at the right; a star at the right of the name (Bitwig's
- * browser stars; starred takes are listed in the folder's master-recordings/favourites.txt). As many takes
- * at a time as the card has
- * room for over the strip and the record bar; with more, arrows in the header turn the page (right: older,
- * left: newer).
+ * browser stars; starred takes are listed in the folder's master-recordings/favourites.txt). All of them,
+ * in the room the card has over the strip and the record bar: with more than fit, the list scrolls
+ * (Bitwig's own scroll view, its bar kept thin: see Scrolling); a new take scrolls it to the top.
  *
  * With a project open in the window, a take plays in Bitwig's own file preview player, as the browser's:
  * one for each project, made in it as the card first shows takes there and kept, as the browser's is, until
@@ -54,7 +53,8 @@ import java.util.WeakHashMap;
  * other); clicking it again stops it.
  *
  * Right-click a take for Rename…: Bitwig's name prompt, the name as the row shows it; the file is renamed
- * beside the others (".wav" and the recorder's date kept, so the take keeps its time and its place).
+ * beside the others (".wav" and the recorder's date kept, so the take keeps its time and its place). Or
+ * Delete, under it: the take goes to the Trash (the Recycle Bin on Windows), so it can be put back.
  *
  * Under it all, across the card, the record bar (see Recorder). The takes are looked for off the UI
  * thread, again every two seconds while the card is on the screen (a take renamed or removed in the Finder
@@ -63,14 +63,26 @@ import java.util.WeakHashMap;
  */
 final class TakesCard extends dWb implements Recorder.OnScreen {
    private static final String HOVER = "Hover Icon button (brighter)";
-   private static final int FIRST_FIT = 4;     // takes a page, until the room is measured
-   private static final long PLAY_WIDTH = 20;  // the play icons' column
+   private static final int SHOWN = 5;         // takes in sight at once: the list is as tall as five, no more
+                                               // (dev.16: it took the card's room left, and cut a sixth in half)
+   private static final long PLAY_WIDTH = 16;  // the play icons' column (20 until dev.15): the button as wide,
+                                               // so it doesn't cut its icon (it is at the button's padding)
+   private static final long PLAY_CENTRE = 5;  // the icon's middle, from the column's left (see PlayBox)
+   private static final long PLAY_GAP = 0;     // between the column and the take's name (6 until dev.15, 4 in
+                                               // dev.16): the icon drawn left of its padding leaves room enough
+   private static final long STAR_ROOM = 6;    // right of the stars: off the list's scroll bar (dev.15: touching it)
    private static final long ROW_HEIGHT = 19;  // a play icon, beside the name
    private static final long STAR_WIDTH = 20;  // the stars' column, at the right
-   private static final long TAKE_HEIGHT = 34; // a take: its name, then when and how long
+   private static final long STAR_HEIGHT = 14; // a star, on the date's line (as tall as its text)
+   private static final long STAR_LIFT = 3;    // the star's icon, up to the date's line (Bitwig's button puts it
+                                               // at its style's top padding: 3 px under the text)
+   private static final long HEADER_HEIGHT = 16; // the header's row: the first take in line with the other cards'
+   private static final long TAKE_HEIGHT = 36; // a take: its name, then when and how long (34 until dev.16):
+                                               // five fill the 183 px the card has for the list (300 px tall)
    private static final long STRIP_HEIGHT = 42; // Bitwig's preview strip (38 px), or a word in its place: fixed,
    private static final long BAR_HEIGHT = 24;   // ... as is the record bar's (a button, or a word), so the
                                                 // card doesn't move as they come
+   private static final long WIDE = Integer.MAX_VALUE;   // as wide as the card is given: the rest of the page's width
    private static final long WANT_NS = 120_000_000_000L;   // how long a take clicked during a load waits for it
 
    private final File project;
@@ -78,8 +90,6 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    private final long height;
    private final dnI header = dnI.meo();
    private final dnI list = dnI.meo();
-   private final dAa newer;
-   private final dAa older;
    private final dnI strip = dnI.meo();       // Bitwig's preview strip, or a word on it
    private AWA bitwig;                        // Bitwig's preview player in the open project; null: none (yet)
    private pHd playerProject;                 // the project it was made in
@@ -100,36 +110,22 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    private boolean relooking;                 // a look for the takes is under way, off the UI thread
    private int ticks;
    private List<Recordings.Take> takes = new ArrayList<>();
-   private int page;
-   private int fit = FIRST_FIT;               // takes a page: as many as there is room for (measured as drawn)
    private boolean looked;
+   private Scrolling.View scroller;           // the takes' scroll view (null if it couldn't be made)
 
    TakesCard(File project, long width, long height) {
       super();
       this.project = project;
       this.width = width;
       this.height = height;
-      this.fit = FIT.getOrDefault(false, FIRST_FIT);
       FzB(IBe.MRY);                                                    // a column
       H_();
-      newer = dAa.mtS();
-      newer.TMF("stepper_arrow_left.svg");
-      newer.Hnt(() -> turn(-1));
-      newer.tp2(HOVER);
-      older = dAa.mtS();
-      older.TMF("stepper_arrow_right.svg");
-      older.Hnt(() -> turn(+1));
-      older.tp2(HOVER);
-      dWb top = dWb.IwV(2);                                            // a row: the label, then the arrows
-      top.cfM(header, 1.0f);
-      top.HL(newer);
-      top.HL(older);
       strip.cfM(Panel.small(""));
       dWb column = dWb.UNj(6);
-      column.HL(top);
+      column.HL(new Wide(header, HEADER_HEIGHT));                      // the label, at the top as the other cards'
       column.cfM(new TakeArea(), 1.0f);                                // the takes: the room the card has left
-      column.HL(new Panel.Box(strip, listWidth(), STRIP_HEIGHT));      // the preview strip under them
-      column.HL(new Panel.Box(Recorder.dashboardBar(project, this), listWidth(), BAR_HEIGHT));   // the record bar
+      column.HL(new Wide(strip, STRIP_HEIGHT));                        // the preview strip under them
+      column.HL(new Wide(Recorder.dashboardBar(project, this), BAR_HEIGHT));   // the record bar
       HL(dnF.cfM(column, 10, 10, 9, 8));
       refresh();
       relook();
@@ -151,8 +147,36 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
-   /** The takes a page last measured, with Bitwig's strip under them and without: a new card starts so. */
-   private static final Map<Boolean, Integer> FIT = new java.util.concurrent.ConcurrentHashMap<>();
+   /**
+    * One widget at the card's width, at least the takes' first width, and of fixed height (the preview strip,
+    * the record bar): as wide as the card is given.
+    */
+   private final class Wide extends dWb {
+      private final long tall;
+
+      Wide(dve content, long height) {
+         super();
+         tall = height;
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(eLY(listWidth()), eLY(tall));
+      }
+
+      @Override
+      public tfK iH_() {
+         return mL_();
+      }
+
+      @Override
+      public tfK nj_() {
+         return new tfK(WIDE, eLY(tall));
+      }
+   }
 
    /** The takes' width: the card's, inside its padding. */
    private long listWidth() {
@@ -173,6 +197,9 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     */
    private void tick() {
       try {
+         if (L_()) {
+            return;                                                    // disposed: replaced by a newer card
+         }
          if (bar != null) {
             bar.run();                                                 // the record bar (it catches its own)
          }
@@ -220,7 +247,6 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             made = aXa.cfM(bitwig);
             guard = new Guard(made, document);
             strip.cfM(guard);
-            fit = FIT.getOrDefault(true, fit);                         // the strip takes some of the room
          }
       } catch (Throwable t) {
          bitwig = null;
@@ -315,9 +341,10 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             old.MYI(true);                                             // Bitwig disposes it as it takes it out
          }
          hinted = false;
-         strip.cfM(Panel.small(""));
-         fit = FIT.getOrDefault(false, fit);
-         refresh();
+         if (!L_()) {                                                  // disposed (replaced): nothing made again
+            strip.cfM(Panel.small(""));
+            refresh();
+         }
       } catch (Throwable t) {
          ProjectPreview.once("taking Bitwig's preview strip away", t);
       }
@@ -429,6 +456,26 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
 
       /**
+       * Disposed with the card (the card is disposed as the panel replaces it: Panel.disposedWhenReplaced),
+       * before the card's own letting go (dropPlayer, posted as it went off the screen) has run. While the
+       * strip's project is open, disposed as Bitwig disposes its own; once that project has closed, only the
+       * strip's settings are let go (release): its player went with the project, and the rest of its
+       * disposal would reach it (the crash of dev.22 came from a closed project's strip).
+       */
+      @Override
+      public void iy_() {                                              // protected in Bitwig; public in the compile jar
+         try {
+            if (!open()) {
+               release();
+            } else if (disposable(this)) {                             // not as Bitwig's window closes (see disposable)
+               super.iy_();
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("disposing Bitwig's preview strip with the card", t);
+         }
+      }
+
+      /**
        * Its project has closed: the strip signs off Bitwig's settings (the first thing its disposal does;
        * what follows, its player's, may fail on a player that has gone, and is let be).
        */
@@ -487,15 +534,189 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     * for the widget under the mouse, then asks each widget above it that says it has a menu (ja_) to add
     * to it (cfM(menu, event)); the menu shows if anything was added.
     */
+   /**
+    * A take's star in its box, drawn STAR_LIFT px higher so the icon sits on the date's line. Only the drawing
+    * moves (each child is drawn under the shift its parent sets): the box keeps its size and place, so the
+    * row is as tall as before and the star takes its clicks where it is drawn. Moving the date and length
+    * down instead made the row taller than a take's height, and cut the star's points off (dev.9).
+    */
+   private static final class StarBox extends dWb {
+      StarBox(dve star) {
+         super();
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(star);
+      }
+
+      private tfK size() {
+         try {
+            return new tfK(eLY(STAR_WIDTH), eLY(STAR_HEIGHT));
+         } catch (Throwable t) {
+            ProjectPreview.once("a star's size", t);
+            return new tfK(STAR_WIDTH, STAR_HEIGHT);
+         }
+      }
+
+      @Override
+      public tfK mL_() {
+         return size();
+      }
+
+      @Override
+      public tfK iH_() {
+         return size();
+      }
+
+      @Override
+      public tfK nj_() {
+         return size();
+      }
+
+      @Override
+      public void b_(SYo g) {                                          // its child's paint: the star, lifted
+         boolean shifted = false;
+         try {
+            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
+            g.qoU();                                                   // save
+            shifted = true;
+            g.FzB(0, -STAR_LIFT * u);                                  // shift up
+         } catch (Throwable t) {
+            ProjectPreview.once("lifting a star", t);
+         }
+         try {
+            super.b_(g);
+         } catch (Throwable t) {
+            ProjectPreview.once("a take's star paint", t);
+         } finally {
+            if (shifted) {
+               try {
+                  g.ucQ();                                             // restore
+               } catch (Throwable t) {
+                  ProjectPreview.once("lifting a star (restoring)", t);
+               }
+            }
+         }
+      }
+   }
+
+   /**
+    * A take's play (or stop) icon, its middle on the middle of the take's name line and PLAY_CENTRE px from
+    * the column's left. Bitwig's icon button puts its icon at its style's padding: in dev.16 the arrow sat
+    * low of the name's middle, and in from the left. The box finds where the icon is (the button's content,
+    * d3(), at zab/qTC, Sxo by yiX) and where the name is (the lines' first child: its qTC in the lines, theirs
+    * in the row, against the box's own), and shifts the drawing. Only the drawing moves (as StarBox, and
+    * TasksCard's PinBox): the button keeps its size and place, and takes its clicks there.
+    */
+   private static final class PlayBox extends dWb {
+      private final dAa play;
+      private final dve name;
+      private final dve lines;
+
+      PlayBox(dAa play, dve name, dve lines) {
+         super();
+         this.play = play;
+         this.name = name;
+         this.lines = lines;
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(play);
+      }
+
+      private tfK size() {
+         try {
+            return new tfK(eLY(PLAY_WIDTH), eLY(ROW_HEIGHT));
+         } catch (Throwable t) {
+            ProjectPreview.once("a play icon's size", t);
+            return new tfK(PLAY_WIDTH, ROW_HEIGHT);
+         }
+      }
+
+      @Override
+      public tfK mL_() {
+         return size();
+      }
+
+      @Override
+      public tfK iH_() {
+         return size();
+      }
+
+      @Override
+      public tfK nj_() {
+         return size();
+      }
+
+      @Override
+      public void b_(SYo g) {                                          // its child's paint: the icon, placed
+         boolean shifted = false;
+         try {
+            dve icon = play.d3();
+            if (icon != null && icon.Sxo() > 0 && icon.yiX() > 0) {
+               double u = g.cfM(1000L) / 1000.0;                       // one pixel at the drawing's scale
+               double dx = PLAY_CENTRE * u - (play.zab() + icon.zab() + icon.Sxo() / 2.0);
+               double dy = 0;
+               if (name.yiX() > 0) {
+                  double middle = lines.qTC() + name.qTC() + name.yiX() / 2.0 - qTC();   // the name's, in the box
+                  dy = middle - (play.qTC() + icon.qTC() + icon.yiX() / 2.0);
+               }
+               g.qoU();                                                // save
+               shifted = true;
+               g.FzB(Math.round(dx), Math.round(dy));                  // shift (whole pixels: a crisp icon)
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("placing a play icon", t);
+         }
+         try {
+            super.b_(g);
+         } catch (Throwable t) {
+            ProjectPreview.once("a play icon's paint", t);
+         } finally {
+            if (shifted) {
+               try {
+                  g.ucQ();                                             // restore
+               } catch (Throwable t) {
+                  ProjectPreview.once("placing a play icon (restoring)", t);
+               }
+            }
+         }
+      }
+   }
+
+   /**
+    * A take's lines as tall as they need, and no taller (their greatest height is their wanted one): the take
+    * row's room under them stays there, empty. In dev.17 the takes grew from 34 to 36 px and Bitwig stretched
+    * the lines to fill them, which moved the date's line against the star's fixed lift (StarBox): the star sat
+    * off the length's line.
+    */
+   private static final class Natural extends dWb {
+      Natural(dve content) {
+         super();
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public tfK nj_() {
+         try {
+            return new tfK(Long.MAX_VALUE, super.iH_().IwV());         // as wide as the row, as tall as wanted
+         } catch (Throwable t) {
+            ProjectPreview.once("a take's lines' greatest size", t);
+            return super.nj_();
+         }
+      }
+   }
+
    private final class TakeRow extends dWb {
       private final Recordings.Take take;
 
       TakeRow(Recordings.Take take, dve content) {
          super();
          this.take = take;
-         FzB(IBe.MRY);                                                 // a column
-         H_();
-         HL(content);
+         FzB(IBe.MRY);                                                 // a column: the take's lines, then the
+         H_();                                                         // room left under them (TAKE_HEIGHT is a
+         HL(new Natural(content));                                     // little more than they need)
+         JJY();
       }
 
       @Override
@@ -507,7 +728,8 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       public void cfM(dKW menu, eoV event) {                           // protected in Bitwig; public in the compile jar
          try {
             if (!recording()) {                                        // a take being written isn't renamed
-               menu.cfM("Rename\u2026", () -> rename(take));
+               menu.cfM("Rename\u2026", () -> rename(take));             // ... nor deleted
+               menu.cfM("Delete", () -> delete(take));
             }
          } catch (Throwable t) {
             ProjectPreview.once("the take's menu", t);
@@ -535,7 +757,8 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
       @Override
       public tfK nj_() {
-         return size();
+         tfK size = size();
+         return new tfK(WIDE, size.IwV());                             // as wide as the card
       }
    }
 
@@ -578,6 +801,43 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
+   /**
+    * A take deleted (its menu's Delete, under Rename…): stopped and let go of, as for a rename, then moved to
+    * the Trash on the files thread (Recordings.trash: the Recycle Bin on Windows), so it can be put back; never
+    * deleted outright. A starred take's star goes with it. One that can't be moved says so in the header.
+    */
+   private void delete(Recordings.Take take) {
+      try {
+         File file = take.file;
+         boolean starred = take.favourite;
+         letGo(file);
+         ProjectPreview.files(() -> trash(file, starred));
+      } catch (Throwable t) {
+         ProjectPreview.once("deleting a take", t);
+      }
+   }
+
+   private void trash(File file, boolean starred) {
+      try {
+         Recordings.trash(file);
+         ProjectPreview.log("take moved to the Trash: " + file.getName(), null);
+         if (starred) {
+            try {
+               Recordings.star(file, false);                           // off favourites.txt
+            } catch (Throwable t) {
+               ProjectPreview.log("couldn't take the star of " + file.getName() + " off", t);
+            }
+         }
+         ProjectPreview.ui(this::relook);
+      } catch (Throwable t) {
+         ProjectPreview.log("couldn't move the take " + file.getName() + " to the Trash", t);
+         ProjectPreview.ui(() -> {
+            notice("Couldn't delete: see Bitwig's log");
+            relook();
+         });
+      }
+   }
+
    /** Whether another take, as last listed, has the file name (told apart without case). */
    private boolean taken(File target, File old) {
       for (Recordings.Take other : takes) {
@@ -588,7 +848,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       return false;
    }
 
-   /** Stops a take about to be renamed, and has Bitwig's strip let go of it (asked for "": nothing loaded). */
+   /** Stops a take about to be renamed or deleted, and has Bitwig's strip let go of it (asked for "": nothing loaded). */
    private void letGo(File take) {
       String path = take.getPath();
       try {
@@ -609,7 +869,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          }
          refresh();
       } catch (Throwable t) {
-         ProjectPreview.once("letting go of a take to rename it", t);
+         ProjectPreview.once("letting go of a take to rename or delete it", t);
       }
    }
 
@@ -679,53 +939,44 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    }
 
    /**
-    * The takes' room: what the card has left over the strip and the record bar. As it is drawn it says how
-    * many takes fit, and the page is made again when that changes.
+    * The takes' room: what the card has left over the strip and the record bar. The takes are in Bitwig's
+    * scroll view, up and down only, its bar kept thin (see Scrolling): with more takes than fit, the mouse
+    * wheel or the bar shows the rest.
     */
    private final class TakeArea extends dWb {
       TakeArea() {
          super();
          FzB(IBe.MRY);                                                 // a column
          H_();
-         HL(list);
+         dve scrolled = Scrolling.of(list);
+         scroller = scrolled instanceof Scrolling.View view ? view : null;
+         HL(scrolled);
       }
 
       @Override
       public tfK mL_() {
          try {
-            return new tfK(0, eLY(TAKE_HEIGHT));
+            return new tfK(0, eLY(TAKE_HEIGHT * SHOWN));
          } catch (Throwable t) {
-            return new tfK(0, TAKE_HEIGHT);
+            return new tfK(0, TAKE_HEIGHT * SHOWN);
          }
       }
 
       @Override
       public tfK iH_() {
          try {
-            return new tfK(eLY(listWidth()), eLY(TAKE_HEIGHT * FIRST_FIT));
+            return new tfK(eLY(listWidth()), eLY(TAKE_HEIGHT * SHOWN));
          } catch (Throwable t) {
-            return new tfK(listWidth(), TAKE_HEIGHT * FIRST_FIT);
+            return new tfK(listWidth(), TAKE_HEIGHT * SHOWN);
          }
       }
 
       @Override
       public tfK nj_() {
-         return new tfK(Long.MAX_VALUE, Long.MAX_VALUE);
-      }
-
-      @Override
-      public void cfM(SYo g) {
-         super.cfM(g);
          try {
-            long take = eLY(TAKE_HEIGHT);
-            int rows = take <= 0 ? fit : (int) Math.max(1, yiX() / take);
-            if (rows != fit) {
-               fit = rows;
-               FIT.put(bitwig != null, rows);
-               ProjectPreview.ui(TakesCard.this::refresh);             // after this paint
-            }
+            return new tfK(Long.MAX_VALUE, eLY(TAKE_HEIGHT * SHOWN));    // never taller: no part of a sixth take
          } catch (Throwable t) {
-            ProjectPreview.once("measuring the takes' room", t);
+            return new tfK(Long.MAX_VALUE, TAKE_HEIGHT * SHOWN);
          }
       }
    }
@@ -789,7 +1040,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    /**
     * Looks (again) for the takes, off the UI thread (one look at a time). The rows are made again only when
-    * something changed; when a new take has come, the first page shows, and it is loaded into the strip.
+    * something changed; when a new take has come (at the top), it is loaded into the strip.
     */
    void relook() {
       if (relooking) {
@@ -819,8 +1070,10 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          boolean newer = !found.isEmpty() && (takes.isEmpty() || !found.get(0).file.equals(takes.get(0).file));
          boolean changed = loaded != null && writtenSince(found);
          takes = found;
-         page = newer ? 0 : Math.min(page, pages() - 1);
          looked = true;
+         if (newer && scroller != null) {
+            scroller.toStart();                                        // the new take, at the top
+         }
          boolean made = false;
          if (onScreen && bitwig == null && !makeFailed && !takes.isEmpty() && document() != null) {
             makePlayer();                                              // the strip comes with the first rows
@@ -860,19 +1113,6 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          }
       }
       return true;
-   }
-
-   private int pages() {
-      return Math.max(1, (takes.size() + fit - 1) / fit);
-   }
-
-   private void turn(int by) {
-      try {
-         page = Math.max(0, Math.min(pages() - 1, page + by));
-         refresh();
-      } catch (Throwable t) {
-         ProjectPreview.once("turning the takes' page", t);
-      }
    }
 
    private void click(Recordings.Take take) {
@@ -915,48 +1155,41 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    /** The header and the rows as things stand. */
    private void refresh() {
       try {
+         if (L_()) {
+            return;                                                    // disposed: replaced by a newer card
+         }
          int n = takes.size();
-         page = Math.max(0, Math.min(page, pages() - 1));             // the room may have changed
-         int from = page * fit;
-         int to = Math.min(n, from + fit);
-         String text = "Master recordings";
-         if (n > fit) {
-            text += "  " + (from + 1) + "–" + to + " of " + n;
-         }
-         if (notice != null) {
-            text = notice;                                             // for a few seconds (see tick)
-         }
+         String text = notice != null ? notice : "Master recordings";  // a notice for a few seconds (see tick)
          header.cfM(Panel.label(text));
-         newer.t_(n > fit);
-         older.t_(n > fit);
-         dWb rows = dWb.UNj(0);                                        // a column of takes
+         dWb rows = dWb.UNj(0);                                        // a column of all the takes (it scrolls)
          List<Object[]> stars = new ArrayList<>();                     // {star, starred}: tinted once shown
          if (n == 0) {
             rows.HL(dnF.cfM(Panel.small(looked ? "None yet: record one with REC." : "…"), 0, 0, 4, 0));
          }
-         for (int i = from; i < to; i++) {
+         for (int i = 0; i < n; i++) {
             Recordings.Take take = takes.get(i);
             dAa play = dAa.mtS();
             play.TMF(playing(take) ? "stop.svg" : "play.svg");
             play.Hnt(() -> click(take));
             play.tp2(HOVER);
-            dWb below = dWb.IwV(6);                                    // a row: when, ... length
-            below.HL(Panel.small(take.when));
-            below.JJY();                                               // the length at the right
-            below.HL(Panel.small(take.length()));
-            dWb lines = dWb.UNj(1);                                    // a column: the name, then that row
-            lines.HL(Panel.text(take.name));                           // cut with an ellipsis when too long
-            lines.HL(below);
             dAa star = dAa.mtS();
             star.TMF(take.favourite ? "favorite_on.svg" : "favorite_off.svg");   // the browser's own stars
             star.Hnt(() -> star(take));
             star.tp2(HOVER);
             stars.add(new Object[] {star, take.favourite});
-            dWb row = dWb.IwV(6);                                      // a row: icon, the lines, the star
-            row.HL(new Panel.Box(play, PLAY_WIDTH, ROW_HEIGHT));       // every icon in one column
+            dWb below = dWb.IwV(6);                                    // a row: when, ... length, the star
+            below.HL(Panel.small(take.when));
+            below.JJY();                                               // the length and star at the right
+            below.HL(Panel.small(take.length()));
+            below.HL(new StarBox(star));                               // on the date's line
+            dWb lines = dWb.UNj(1);                                    // a column: the name, then that row
+            dve name = Panel.text(take.name);                          // cut with an ellipsis when too long
+            lines.HL(name);
+            lines.HL(below);
+            dWb row = dWb.IwV((int) PLAY_GAP);                         // a row: icon, the lines
+            row.HL(new PlayBox(play, name, lines));                    // every icon in one column, on its name's line
             row.cfM(lines, 1.0f);                                      // the rest of the width
-            row.HL(new Panel.Box(star, STAR_WIDTH, ROW_HEIGHT));       // at the right, beside the name
-            rows.HL(new TakeRow(take, row));                           // each take as tall; right-click: Rename…
+            rows.HL(new TakeRow(take, dnF.cfM(row, 0, (int) STAR_ROOM, 0, 0)));   // each take as tall; right-click: Rename…
          }
          list.cfM(rows);
          tint(stars);
@@ -1040,7 +1273,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    @Override
    public tfK nj_() {
-      return new tfK(eLY(width), eLY(height));
+      return new tfK(WIDE, eLY(height));                               // the rest of the page's width
    }
 
    @Override

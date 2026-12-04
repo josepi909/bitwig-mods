@@ -4,6 +4,7 @@ import bitwig.obf.Sxr;                                                  // a fix
 import bitwig.obf.dAa;                                                  // a button: text and/or icon, and a click action
 import bitwig.obf.dJJ;                                                  // the mouse entering a widget
 import bitwig.obf.dJL;                                                  // the mouse leaving it
+import bitwig.obf.dKW;                                                  // a right-click menu, as it is made
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dnF;                                                  // a padding around one widget: left, right, top, bottom
 import bitwig.obf.dnI;                                                  // a holder of one widget, swapped at will
@@ -17,6 +18,7 @@ import bitwig.obf.eff;                                                  // the t
 import bitwig.obf.eeY;                                                  // a theme colour
 import bitwig.obf.eiH;                                                  // the theme
 import bitwig.obf.ejt;                                                  // something that gives a text its colour
+import bitwig.obf.eoV;                                                  // a click's modifier keys
 import bitwig.obf.iok;                                                  // a colour
 import com.bitwig.base.geom.IBe;                                        // a box's direction: cfM across
 import com.bitwig.base.geom.tfK;                                        // a size: width, height
@@ -26,11 +28,14 @@ import com.bitwig.graphics.SYo;                                         // Bitwi
 import com.bitwig.graphics.xWe;                                         // its rounded-rectangle helper
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * The preview at the bottom of the Dashboard's projects page, for the project selected in the list. Under
@@ -45,34 +50,58 @@ import java.util.concurrent.ConcurrentHashMap;
 final class Panel {
    private static final long WIDTH = 300;       // the band's preferred width (it takes the page's)
    private static final long LEFT_WIDTH = 520;    // Bitwig's info line and the tiles and notes under it
-   private static final long TAKES_WIDTH = 260;   // the MASTER RECORDINGS card (and its record bar), at the right
-   private static final long TILE_WIDTH = 150;
-   private static final long TILE_HEIGHT = 56;
-   private static final long LEFT_HEIGHT = 330;   // the info line, tiles and notes (to the bottom), and the takes
-                                                  // card beside them: fixed, so the page doesn't jump
+   private static final long TAKES_WIDTH = 240;   // the MASTER RECORDINGS card (and its record bar), at the right:
+                                                  // fixed, as wide as a take's row needs (its date, a 5-figure
+                                                  // length, the star, the scroll bar); wider, it only had a gap in
+                                                  // each row (dev.13). A longer name is cut with an ellipsis, and
+                                                  // Bitwig's label shows it whole on hover (duY.jHi: z3I(kIh()))
+   private static final long FOOTER_HEIGHT = 18;  // the footer's line: the date, path and magnifier centred in it
+   private static final long CARDS_HEIGHT = 300;  // the notes and tasks, and the takes card beside them (tops in
+                                                  // line, under the info line): fixed, so the page doesn't jump
+   private static final String ICON_HOVER = "Hover Icon button (brighter)";
+   private static final long STAR_SIZE = 19;   // each of the project's stars, under the tempo and key: the icon's
+                                               // own size (favorite_on.svg is 19 x 19; at 14 until dev.18 its
+                                               // edges were cut off)
+   static final int UNDER_LABEL = 6;            // under the NOTES and TASKS labels: their first lines in line with
+                                                // the first take's (the takes card's header row is taller)
    private static final int FRAME_PAD = 10;     // inside the border
    private static final int FRAME_MARGIN = 6;   // outside it, at the page's right
    private static final long TILE_GAP = 8;
-   private static final long NOTES_WIDTH = 520;                        // under the tiles: the notes and the tasks
-   private static final long HALF_WIDTH = (NOTES_WIDTH - TILE_GAP) / 2;  // each of them
-   private static final long ART_SIZE = 128;                           // the artwork square, right of info and tiles
+   private static final long SHARED_WIDTH = 248;  // the notes card and the tasks card, left of the takes: each at
+                                                  // least this wide, and they share the rest of the row equally
+                                                  // (sized alike), so they are always as wide as each other
+   private static final long ART_SIZE = 64;                            // the artwork square, at the info line's left
+   private static final long ART_GAP = 10;                             // between it and the info line
    private static final String EMPTY = "Click a project to see what's in it.";
    static final String FILL = "Grey 3";         // the tiles: one step up from the page (Grey 2)
 
-   private final dnI tilesHolder = dnI.meo();   // tempo and key, under the info line
-   private final dnI art = dnI.meo();           // the artwork, at the right of the info line and the tiles
-   private final dnI facts = dnI.meo();         // the notes and tasks (or a message), under them
+   private final dnI art = dnI.meo();           // the artwork, at the info line's left
+   private final dnI footer = dnI.meo();        // under the band: the project's modified date and path (Bitwig's)
+   private dnI footerDate;                      // ... their spots in it, new for each fill of the info line
+   private dnI footerPath;
+   private dnI footerReveal;                    // ... and the magnifier's, at the path's end (once the path is in)
+   private dnI displaySpot;                     // tempo and key, beside the project's name (the newest title's)
+   private String shownTempo = "";            // the tempo shown there ("127.00"): "" for none
+   private String shownKey = "";              // the key shown there ("E minor pentatonic"): "" for none
+   private int shownRating = -1;              // the project's stars shown under them: 0 none yet, -1 no stars
+   private final dnI facts = dnI.meo();         // the notes (or a message), under them, at the left
+   private final dnI tasksSpot = dnI.meo();     // the tasks, beside the notes
    private final dnI side = dnI.meo();          // the MASTER RECORDINGS card, at their right, full height
    private final dnI band = dnI.meo();          // the arrangement band under the page's info line
    private Band shownBand;                      // the band shown: its colours, once found, go to the next
    /** The band's view last picked with its tabs: the launcher (true) or the arrangement; kept while Bitwig runs. */
    private static boolean launcherPicked;
-   /** Which launcher view was last picked: Launcher-V, as Bitwig's Mix view (true), or Launcher-H, as its Arranger. */
+   /** Which launcher view was last picked: Launcher (Mix), as Bitwig's Mix layout (true), or Launcher (Arrange), as its Arrange layout. */
    private static boolean verticalPicked;
    private dve area;                            // all of it: the info line, the facts and the band, framed
    private File showing;                        // the project shown (null while a click is being read)
    private volatile int clicks;                 // counts the clicks (on the UI thread): a read for an older one is let be
    private int shownClick;                      // the click last shown, or answered with a message
+   private File picked;                         // what the list last selected (the same project selected again?)
+   private File cardsFor;                       // the project the notes and tasks cards are up for (null: none)
+   private Carry.Pair carry;                    // ... their Copy and Paste (null: none), for the right-click
+                                                // anywhere on the project's line and in the notes and tasks
+   private static int noted;                    // lines logged by note() this run
 
    Panel() {
       message(null, EMPTY);
@@ -85,23 +114,30 @@ final class Panel {
     * across the area under them.
     */
    dve area(dve info) {
-      dWb row = dWb.IwV(0);                                            // a row
-      dWb infoAndTiles = dWb.UNj(0);                                   // a column: Bitwig's info line, the tiles
-      infoAndTiles.HL(info);
-      infoAndTiles.HL(dnF.cfM(tilesHolder, 0, 0, 10, 0));
-      dWb top = dWb.IwV(0);                                            // a row: those, the artwork at the right
-      top.HL(new Slot(infoAndTiles, LEFT_WIDTH - ART_SIZE - TILE_GAP, -1));
-      top.JJY();
-      top.HL(art);
-      Slot left = new Slot(top, LEFT_WIDTH, LEFT_HEIGHT);
-      left.cfM(dnF.cfM(facts, 0, 0, (int) TILE_GAP, 0), 1.0f);         // the rest of its height, under them
-      row.HL(left);
-      row.Hnt(TILE_GAP);
-      row.HL(side);
-      row.JJY();                                                       // the rest of the width
-      dWb inside = dWb.UNj(0);                                         // a column: the row, the band
+      dWb head = dWb.IwV(0);                                           // a row: the artwork, Bitwig's info line
+      head.HL(art);
+      head.Hnt(ART_GAP);
+      dWb centred = dWb.UNj(0);                                        // a column as tall as the artwork: the
+      centred.JJY();                                                   // info line in its middle
+      centred.HL(new Slot(info, LEFT_WIDTH - ART_SIZE - ART_GAP, -1));
+      centred.JJY();
+      head.HL(new Slot(centred, LEFT_WIDTH - ART_SIZE - ART_GAP, ART_SIZE, true));   // taller if the info needs it
+      head.JJY();
+      Supplier<Carry.Pair> menu = () -> carry;                         // Copy / Paste Notes, Tasks and Artwork
+      dWb row = dWb.IwV((int) TILE_GAP);                               // a row under it: the notes, the tasks, the
+                                                                       // takes card, their tops in line. The notes
+                                                                       // and tasks share sized alike (least, wanted,
+                                                                       // greatest, weight), so Bitwig's layout gives
+                                                                       // them the same width; the takes' is fixed
+      row.cfM(new Share(facts, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, CARDS_HEIGHT, menu), 1.0f);
+      row.cfM(new Share(tasksSpot, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, CARDS_HEIGHT, menu), 1.0f);
+      row.cfM(new Share(side, TAKES_WIDTH, TAKES_WIDTH, TAKES_WIDTH, CARDS_HEIGHT), 1.0f);
+      dWb inside = dWb.UNj(0);                                         // a column: the head, the cards, the band
+      inside.HL(new MenuArea(head, menu));                             // the project's line, right-clicked
+      inside.Hnt(10);
       inside.HL(row);
       inside.HL(band);
+      inside.HL(dnF.cfM(footer, 0, 0, 16, 0));                         // well clear of the band's bar numbers (6 until dev.16)
       Frame frame = new Frame(dnF.cfM(inside, FRAME_PAD, FRAME_PAD, FRAME_PAD, FRAME_PAD));
       frame.owner = this;                                              // the page's widgets hold the panel
       area = dnF.cfM(frame, 0, FRAME_MARGIN, 0, 10);
@@ -148,11 +184,12 @@ final class Panel {
       dWb top = dWb.IwV(16);                                           // a row: the tabs at the left, the extent at the right
       dWb tabs = dWb.IwV(14);
       if (info == null || !info.documentRead) {
-         tabs.HL(new Tab("Arrangement", true, null));
+         tabs.HL(new Tab("Arranger", true, null));                   // Bitwig's own words (dev.17;
+                                                                       // Arrangement, Launcher-H and Launcher-V before)
       } else {
-         tabs.HL(tab("Arrangement", !launcher, arranged, false, false, drawn, note));
-         tabs.HL(tab("Launcher-H", launcher && !verticalPicked, launched, true, false, drawn, note));
-         tabs.HL(tab("Launcher-V", launcher && verticalPicked, launched, true, true, drawn, note));
+         tabs.HL(tab("Arranger", !launcher, arranged, false, false, drawn, note));
+         tabs.HL(tab("Launcher (Arrange)", launcher && !verticalPicked, launched, true, false, drawn, note));
+         tabs.HL(tab("Launcher (Mix)", launcher && verticalPicked, launched, true, true, drawn, note));
       }
       top.HL(tabs);
       top.JJY();                                                       // the row takes the page's width: the rest goes right
@@ -267,10 +304,17 @@ final class Panel {
     * takes a while. A click made since lets an older read be.
     */
    void select(File picked, String name) {
+      boolean again = picked != null && picked.equals(this.picked) && cardsFor != null;
+      this.picked = picked;
       Notes.soon();                                                    // the last project's note, written now
       Player.stop();                                                   // the last project's preview
       int click = ++clicks;
-      showing = null;                                                  // the last project's artwork, read late, is let be
+      if (again) {                                                     // the list selected the project shown again
+         note("the same project selected again: its notes and tasks kept as they are");   // (it was rebuilt,
+      } else {                                                         // say): read again, the notes being typed and
+         showing = null;                                               // the tasks left as they are (show)
+         displays("", "", -1);                                         // not beside the next project's name
+      }                                                                // (the last project's artwork, read late, let be)
       if (picked == null) {
          shownClick = click;
          message(null, EMPTY);
@@ -278,7 +322,7 @@ final class Panel {
       }
       String title = name != null && !name.isEmpty() ? name : stem(picked);
       Recorder.later(150, () -> {
-         if (click == clicks && shownClick != click) {
+         if (!again && click == clicks && shownClick != click) {
             message(title, "Reading…");                                // a slow disk, or a big project not read before
          }
       });
@@ -327,6 +371,7 @@ final class Panel {
    private void ready(int click, File file, String title, ProjectInfo info) {
       String notes = info == null ? "" : Notes.read(file);
       String tasks = info == null ? "" : Tasks.text(file);
+      int rating = info == null ? -1 : Rating.read(file);
       int[] colours = coloursOf(info);
       ProjectPreview.ui(() -> {
          if (click != clicks) {
@@ -334,8 +379,185 @@ final class Panel {
          }
          shownClick = click;
          showing = file;
-         show(file, title, info, notes, tasks, colours);
+         show(file, title, info, notes, tasks, colours, rating);
       });
+   }
+
+   /**
+    * The info line's title (the project's name, as Bitwig made it) with a magnifier beside it that shows the
+    * project in Finder (Explorer, the file manager), and the tempo and key under it; for the hook on the info
+    * line (see ProjectPreviewHooks.infoTitle). Bitwig makes a new title each time it fills the info line; the
+    * newest one's spot shows the tempo and key.
+    */
+   dve titleRow(dve title) {
+      try {
+         if (title instanceof dut name) {
+            efu font = theme().Ai().cfM("Alert Bold");                 // 15 pt bold (the tempo's "Menu" is 13 pt):
+                                                                       // the name stands out; fits the 20 px row
+            if (font != null) {
+               name.MRY(font);                                         // sets it (duu.MRY(efu)); dut.cfM(efu) is
+                                                                       // only Bitwig's "font changed" call
+            }
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the name's font", t);
+      }
+      dAa reveal = dAa.mtS();
+      reveal.TMF("search.svg");                                        // Bitwig's magnifier (its search field's)
+      reveal.Hnt(this::revealShown);
+      reveal.tp2(ICON_HOVER);                                          // an icon button: no button background
+      dWb name = dWb.IwV(4);                                           // a row: the name, the magnifier, each centred
+      name.HL(new Middle(title, Display.HEIGHT));                      // ... in the display's height
+      name.HL(new Middle(new Box(reveal, 16, 16), Display.HEIGHT));   // the whole icon (a smaller box cuts it off)
+      name.JJY();
+      dnI spot = dnI.meo();
+      dWb block = dWb.UNj(3);                                          // a column: those, the tempo and key and the
+                                                                       // stars under them
+      block.HL(name);
+      block.HL(spot);
+      displaySpot = spot;
+      displays(shownTempo, shownKey, shownRating);
+      return block;
+   }
+
+   /**
+    * A new footer for the info line Bitwig is about to fill: empty spots for its modified date and path,
+    * which the info line's hooks hand over as Bitwig makes them (each widget is added once, to its spot).
+    */
+   void footerClear() {
+      try {
+         footerDate = dnI.meo();
+         footerPath = dnI.meo();
+         footerReveal = dnI.meo();
+         dWb row = dWb.IwV(0);                                         // a row: the date, the path, the magnifier
+         row.HL(new Middle(footerDate, FOOTER_HEIGHT));
+         row.Hnt(12);
+         row.cfM(new Middle(new Fit(footerPath), FOOTER_HEIGHT), 1.0f); // as wide as the path, or as there is room
+         row.Hnt(5);
+         row.HL(new Middle(footerReveal, FOOTER_HEIGHT));              // right after the path's end
+         row.JJY();                                                    // the rest of the width
+         footer.cfM(row);
+      } catch (Throwable t) {
+         footerDate = null;
+         footerPath = null;
+         footerReveal = null;
+         ProjectPreview.once("the footer", t);
+      }
+   }
+
+   /** Bitwig's "modified …" line, in the footer; false if there is no footer to take it (Bitwig adds it). */
+   boolean footerModified(dve line) {
+      if (footerDate == null || line == null) {
+         return false;
+      }
+      footerDate.cfM(line);
+      return true;
+   }
+
+   /** Bitwig's path line (one line, cut with "…" when too long), in the footer; false if there is none. */
+   boolean footerPath(dve line) {
+      if (footerPath == null || line == null) {
+         return false;
+      }
+      footerPath.cfM(line);
+      try {
+         if (footerReveal != null) {
+            dAa reveal = dAa.mtS();
+            reveal.TMF("search.svg");                                  // the magnifier, as beside the name
+            reveal.Hnt(this::revealShown);
+            reveal.tp2(ICON_HOVER);
+            footerReveal.cfM(new Box(reveal, 16, 16));                 // the whole icon (a smaller box cuts it off)
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the footer's magnifier", t);
+      }
+      return true;
+   }
+
+   /** The project shown, selected in Finder (Explorer, or its folder in the file manager); off the UI thread. */
+   private void revealShown() {
+      try {
+         File file = showing;
+         if (file != null) {
+            ProjectPreview.background(() -> reveal(file));
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("showing the project in Finder", t);
+      }
+   }
+
+   private static void reveal(File file) {
+      try {
+         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+         List<String> command;
+         if (os.contains("mac")) {
+            command = List.of("open", "-R", file.getAbsolutePath());
+         } else if (os.contains("win")) {
+            command = List.of("explorer.exe", "/select,", file.getAbsolutePath());
+         } else {
+            command = List.of("xdg-open", file.getAbsoluteFile().getParent());
+         }
+         new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+      } catch (Throwable t) {
+         ProjectPreview.once("opening Finder at the project", t);
+      }
+   }
+
+   /**
+    * Under the project's name: the tempo ("127.00") and key ("E minor pentatonic") in one display ("" for
+    * none), and the project's stars under it (0 to 5; -1 for no stars, while there is no project shown).
+    */
+   private void displays(String tempo, String key, int rating) {
+      shownTempo = tempo == null ? "" : tempo;
+      shownKey = key == null ? "" : key;
+      shownRating = rating;
+      try {
+         if (displaySpot == null) {
+            return;
+         }
+         dWb column = dWb.UNj(3);                                      // a column: the display, the stars
+         if (!shownTempo.isEmpty() || !shownKey.isEmpty()) {
+            column.HL(new Display(shownTempo, shownKey));              // one display: the tempo, then the key
+         }
+         List<dAa> stars = new ArrayList<>();
+         if (shownRating >= 0) {
+            dWb row = dWb.IwV(0);                                      // a row: five stars
+            for (int i = 1; i <= 5; i++) {
+               int n = i;
+               dAa star = dAa.mtS();
+               star.TMF(i <= shownRating ? "favorite_on.svg" : "favorite_off.svg");   // the browser's own stars
+               star.Hnt(() -> rate(n));
+               star.tp2(ICON_HOVER);                                   // an icon button: no button background
+               stars.add(star);
+               row.HL(new Box(star, STAR_SIZE, STAR_SIZE));
+            }
+            row.JJY();
+            column.HL(row);
+         }
+         displaySpot.cfM(column);
+         eff colours = theme().BAa();                                  // tinted once shown, as the takes' stars
+         eeY on = colours.cfM("Accent (default)");
+         for (int i = 0; i < stars.size(); i++) {
+            stars.get(i).VpW().setValue(i < shownRating && on != null ? on : colours.Dah());   // icon_color_style
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the tempo, key and stars under the name", t);
+      }
+   }
+
+   /** A star clicked: the project rated so (the star it has already: no stars), saved beside it. */
+   private void rate(int stars) {
+      try {
+         File file = showing;
+         if (file == null || shownRating < 0) {
+            return;
+         }
+         int rating = stars == shownRating ? 0 : stars;
+         Rating.write(file, rating);
+         displays(shownTempo, shownKey, rating);
+      } catch (Throwable t) {
+         ProjectPreview.once("rating the project", t);
+      }
    }
 
    /** A message in place of the preview, for that click (if it is still the last). */
@@ -351,10 +573,13 @@ final class Panel {
    // ------------------------------------------------------------------ content
 
    private void message(String title, String text) {
+      cardsFor = null;                                                 // the notes and tasks cards go
+      carry = null;
       band(null, null, title == null ? "Click a project to see its arrangement." : "", null);
-      tilesHolder.cfM(small(""));
       art.cfM(small(""));
+      displays("", "", -1);
       facts.cfM(text(text));
+      tasksSpot.cfM(small(""));
       side.cfM(small(""));
    }
 
@@ -372,35 +597,69 @@ final class Panel {
    }
 
    /** The project as read (its track colours from its file): its notes and tasks were read with it (off the UI thread). */
-   private void show(File file, String title, ProjectInfo info, String notes, String tasks, int[] colours) {
+   private void show(File file, String title, ProjectInfo info, String notes, String tasks, int[] colours, int rating) {
       band(file, info, bandNote(info), colours);
       if (info == null) {
-         tilesHolder.cfM(small(""));
+         cardsFor = null;
+         carry = null;
          art.cfM(small(""));
+         displays("", "", -1);
          facts.cfM(text("This project can't be read."));
+         tasksSpot.cfM(small(""));
          side.cfM(small(""));
          return;
       }
       artwork(file);
 
-      dWb tiles = dWb.IwV(0);                                          // a row
-      String tempo = info.tempoText();
-      String key = info.keyName();
-      if (!tempo.isEmpty()) {
-         tiles.HL(new Tile("Tempo", tempo));
+      displays(info.tempoDisplay(), info.keyName(), rating);           // under the name, as Bitwig's transport
+      if (!file.equals(cardsFor)) {                                    // the same project again: the notes and
+                                                                       // tasks cards it has are kept (typing goes on)
+         Carry.Pair pair = new Carry.Pair(() -> file);                 // Copy / Paste Notes, Tasks and Artwork,
+         pair.artworkChanged = () -> {                                 // in both cards' menus
+            if (file.equals(showing)) {
+               artwork(file);
+            }
+         };
+         dve tasksCard = TasksCard.card(() -> file, SHARED_WIDTH, -1, tasks, pair);   // each as wide as its share
+         dve notesCard = NotesEditor.card(() -> file, SHARED_WIDTH, -1, notes, text -> {   // of the row, as tall
+            if (tasksCard instanceof TasksCard card) {                  // Make Task: the selected notes, as
+               card.addTasks(Tasks.fromText(text));                     // tasks
+            }
+         }, pair);
+         disposedWhenReplaced(tasksCard);
+         disposedWhenReplaced(notesCard);
+         facts.cfM(notesCard);
+         tasksSpot.cfM(tasksCard);
+         cardsFor = file;
+         carry = pair;
       }
-      if (!tempo.isEmpty() && !key.isEmpty()) {
-         tiles.Hnt(TILE_GAP);                                          // a fixed gap
+      dve takes = new TakesCard(file, TAKES_WIDTH, CARDS_HEIGHT);       // the folder's takes, at the right
+      disposedWhenReplaced(takes);
+      side.cfM(takes);
+   }
+
+   /**
+    * A widget Bitwig disposes as it takes it out of where it is (dve.MYI(true): dve.Hnt(dve) then calls its
+    * iy_, which disposes its children too). A widget that isn't disposed stays registered where Bitwig
+    * keeps track of it: a scroll view (dTA, in the notes editor, the tasks list, the add field, the takes
+    * list) registers itself with its scroll positions, which Bitwig keeps in a static map (dTa) until they
+    * are disposed. A card swapped out undisposed was kept, whole, for as long as Bitwig ran: one of each
+    * per project clicked (dev.14). Bitwig's own widgets are disposed so as they go.
+    */
+   static void disposedWhenReplaced(dve widget) {
+      try {
+         widget.MYI(true);
+      } catch (Throwable t) {
+         ProjectPreview.once("a card, disposed when it is replaced", t);
       }
-      if (!key.isEmpty()) {
-         tiles.HL(new Tile("Key", key));
+   }
+
+   /** A line in Bitwig's log of what the preview did (to see what happened when something looks wrong). */
+   static void note(String what) {
+      if (noted < 100) {                                               // the first ones of a run are enough
+         noted++;
+         ProjectPreview.log(what, null);
       }
-      tilesHolder.cfM(tiles);
-      dWb pair = dWb.IwV((int) TILE_GAP);                              // a row: the notes, the tasks, as wide
-      pair.cfM(NotesEditor.card(() -> file, HALF_WIDTH, -1, notes), 1.0f);
-      pair.cfM(TasksCard.card(() -> file, HALF_WIDTH, -1, tasks), 1.0f);
-      facts.cfM(pair);                                                 // down to the bottom, as the takes card
-      side.cfM(new TakesCard(file, TAKES_WIDTH, LEFT_HEIGHT));         // the folder's takes, beside it all
    }
 
    /**
@@ -432,7 +691,7 @@ final class Panel {
 
    // ------------------------------------------------------------------ text styles (the file-info pane's)
 
-   private static eiH theme() {
+   static eiH theme() {
       return CHR.Grk().FFu();                                          // the application's current theme
    }
 
@@ -441,6 +700,11 @@ final class Panel {
       dut text = dut.TtY(label.toUpperCase(Locale.ROOT));
       text.cfM(theme().Ai().tp2());                                   // the file-info pane's label font
       return text;
+   }
+
+   /** The file-info pane's value colour (the tasks' text, and the notes'). */
+   static eeY valueColour() {
+      return theme().BAa().x3t();
    }
 
    /** Ordinary text in the theme's text colour, cut with an ellipsis when too long. */
@@ -465,9 +729,19 @@ final class Panel {
     * label, as the Dashboard shows a project's description, which breaks its lines between words.
     */
    static ecl wrapped(String s) {
+      return wrapped(s, dimColour());                                  // the info line's grey
+   }
+
+   /** Text that wraps onto as many lines as it needs, between words, in a theme colour (a long task). */
+   static ecl wrapped(String s, eeY colour) {
       ecl text = ecl.MRY(s);
-      text.cfM(theme().BAa().Dah());                                  // the info line's grey
+      text.cfM(colour);
       return text;
+   }
+
+   /** The info line's grey: secondary text, and a task that is done. */
+   static eeY dimColour() {
+      return theme().BAa().Dah();
    }
 
    static dut small(String s) {
@@ -514,108 +788,151 @@ final class Panel {
    // ------------------------------------------------------------------ painted parts
 
    /**
-    * Tempo or key, painted: the label small at the top, the value below it in the largest of the theme's
-    * big fonts that fits ("BPM" after a tempo, small), on a rounded tile of fixed size.
+    * One widget in a box of fixed width and, given one, fixed height (below 0: the content's). The box
+    * states its own sizes, which a box otherwise takes from its content.
     */
-   static final class Tile extends dWb {
-      private static final String[] FONTS = {"Title large", "Transport Small", "Light Large", "Menu"};
-      private static boolean logged;
-      private final String label;
-      private final String value;
-      private final String unit;
+   /**
+    * The tempo and key as Bitwig's transport shows them, in one display under the project's name: the tempo
+    * ("127.00"), then the key (the root note large, the scale small after it: "E"
+    * "Minor Pentatonic"), in Bitwig's display blue ("Accent (hitech)", the transport's) on black ("Grey 0",
+    * as the transport's display). Painted; as wide as its text.
+    */
+   static final class Display extends dWb {
+      private static final long HEIGHT = 20;
+      private static final long PAD = 6;             // inside the plate, left and right
+      private static final long GAP = 4;             // between the root and the scale
+      private static final long SEP = 10;            // between the tempo and the key
+      private final String tempo;
+      private final String root;
+      private final String scale;
 
-      Tile(String label, String text) {
+      Display(String tempo, String key) {
          super();
-         FzB(IBe.cfM);
+         FzB(IBe.MRY);
          H_();
-         this.label = label.toUpperCase(Locale.ROOT);
-         if (text.endsWith(" BPM")) {
-            value = text.substring(0, text.length() - 4);
-            unit = "BPM";
-         } else {
-            value = text;
-            unit = "";
+         this.tempo = tempo;
+         int space = key.indexOf(' ');
+         root = space < 0 ? key : key.substring(0, space);
+         scale = space < 0 ? "" : words(key.substring(space + 1));
+      }
+
+      /** "minor pentatonic" as Bitwig names it: "Minor Pentatonic". */
+      private static String words(String s) {
+         StringBuilder out = new StringBuilder();
+         for (String w : s.split(" ")) {
+            if (!w.isEmpty()) {
+               out.append(out.length() == 0 ? "" : " ").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+            }
          }
+         return out.toString();
+      }
+
+      private Hpk font(String name) {
+         eiH theme = jl_();
+         efu f = name == null ? theme.Ai().lYc() : theme.Ai().cfM(name);   // null: the theme's Small font
+         if (f == null) {
+            f = theme.Ai().tp2();
+         }
+         return f == null ? null : kI_().cfM(f, this);
+      }
+
+      /** The x of each part from the plate's left (tempo, root, scale), and the whole width, in px. */
+      private double[] layout(Hpk t, Hpk r, Hpk s, double u) {
+         double x = PAD * u;
+         double tempoX = x;
+         x += tempo.isEmpty() ? 0 : t.cfM(tempo).IwV();
+         if (!tempo.isEmpty() && !root.isEmpty()) {
+            x += SEP * u;
+         }
+         double rootX = x;
+         x += root.isEmpty() ? 0 : r.cfM(root).IwV();
+         if (!scale.isEmpty()) {
+            x += GAP * u;
+         }
+         double scaleX = x;
+         x += scale.isEmpty() ? 0 : s.cfM(scale).IwV();
+         return new double[] {tempoX, rootX, scaleX, x + PAD * u};
+      }
+
+      private tfK size() {
+         long width = eLY(PAD * 2 + SEP + 9L * (tempo.length() + root.length() + scale.length())), height = eLY(HEIGHT);
+         try {
+            Hpk t = font("Menu"), r = t, s = font(null);
+            if (t != null && r != null && s != null) {
+               width = (long) Math.ceil(layout(t, r, s, eLY(1000L) / 1000.0)[3]);
+            }
+         } catch (Throwable e) {
+            ProjectPreview.once("the display's size", e);
+         }
+         return new tfK(width, height);
       }
 
       @Override
       public tfK mL_() {
-         return new tfK(eLY(TILE_WIDTH), eLY(TILE_HEIGHT));
+         return size();
       }
 
       @Override
       public tfK iH_() {
-         return new tfK(eLY(TILE_WIDTH), eLY(TILE_HEIGHT));
+         return size();
       }
 
       @Override
       public tfK nj_() {
-         return new tfK(eLY(TILE_WIDTH), eLY(TILE_HEIGHT));
+         return size();
+      }
+
+      /** Bitwig's display blue, from this widget's theme or else the application's; null if neither has it. */
+      private iok blue() {
+         iok c = colour(this, "Accent (hitech)");
+         if (c == null) {
+            eeY app = theme().BAa().cfM("Accent (hitech)");
+            c = app == null ? null : app.cfM(this);
+         }
+         return c;
       }
 
       @Override
       public void cfM(SYo g) {
-         try {
-            paint(g);
-         } catch (Throwable t) {
-            ProjectPreview.once("tile paint", t);
-         }
          super.cfM(g);
-      }
-
-      private void paint(SYo g) {
-         double u = g.cfM(1000L) / 1000.0;                             // one pixel at the drawing's scale
-         double w = Sxo(), h = yiX(), pad = 10 * u;
-         iok fill = colour(this, FILL);
-         if (fill != null) {
-            xWe.cfM(g, u, 0, 0, w, h, fill, fill, (int) Math.round(6 * u));
-         }
-         eiH theme = jl_();
-         eff colours = theme.BAa();
-         iok subtle = colours.Dah().cfM(this);
-         iok light = colours.MYI().cfM(this);
-         Hpk small = font(theme.Ai().tp2());                           // the section labels' font
-         double unitWidth = unit.isEmpty() || small == null ? 0 : small.cfM(unit).IwV() + 5 * u;
-         Hpk big = null;
-         String bigName = null;
-         for (String name : FONTS) {
-            Hpk f = font(theme.Ai().cfM(name));
-            if (f != null) {
-               big = f;
-               bigName = name;
-               if (f.cfM(value).IwV() + unitWidth <= w - 2 * pad) {
-                  break;                                               // the largest that fits
-               }
+         try {
+            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
+            double w = Sxo(), h = yiX();
+            iok plate = colour(this, "Grey 0");                        // black, as the transport's display
+            if (plate == null) {
+               plate = jl_().BAa().Ai().cfM(this);                     // "Display Background"
             }
-         }
-         if (!logged) {
-            logged = true;
-            ProjectPreview.log("tile fonts: label=" + (small != null) + ", value=" + bigName, null);
-         }
-         if (small != null) {
-            g.cfM(small);
-            g.cfM(pad, pad + small.cfM().cfM(), label, subtle);
-         }
-         if (big != null) {
-            double baseline = h - 9 * u;                                // room under it for descenders
-            g.cfM(big);
-            g.cfM(pad, baseline, value, light);
-            if (!unit.isEmpty() && small != null) {
-               g.cfM(small);
-               g.cfM(pad + big.cfM(value).IwV() + 5 * u, baseline, unit, subtle);
+            iok text = blue();
+            if (text == null) {
+               text = jl_().BAa().MYI().cfM(this);
             }
+            if (plate != null) {
+               xWe.cfM(g, u, 0, 0, w, h, plate, plate, (int) Math.round(3 * u));
+            }
+            Hpk t = font("Menu"), r = t, s = font(null);                // the tempo and the root alike
+            if (t == null || r == null || s == null || text == null) {
+               return;
+            }
+            double[] x = layout(t, r, s, u);
+            double base = Math.round((h + r.cfM().cfM() * 0.72) / 2);  // the capitals' middle at the plate's
+            if (!tempo.isEmpty()) {
+               g.cfM(t);
+               g.cfM(x[0], base, tempo, text);
+            }
+            if (!root.isEmpty()) {
+               g.cfM(r);
+               g.cfM(x[1], base, root, text);
+            }
+            if (!scale.isEmpty()) {
+               g.cfM(s);
+               g.cfM(x[2], base, scale, text);
+            }
+         } catch (Throwable e) {
+            ProjectPreview.once("the display", e);
          }
-      }
-
-      private Hpk font(efu f) {
-         return f == null ? null : kI_().cfM(f, this);
       }
    }
 
-   /**
-    * One widget in a box of fixed width and, given one, fixed height (below 0: the content's). The box
-    * states its own sizes, which a box otherwise takes from its content.
-    */
    /** The preview area's frame: a thin rounded border of a lighter grey, the page's grey inside it. */
    static final class Frame extends dWb {
       Object owner;                                                    // what the frame shows: kept while it lives
@@ -679,14 +996,146 @@ final class Panel {
       }
    }
 
+   /**
+    * Where a right-click anywhere gives Copy Notes, Tasks and Artwork and Paste them (Carry) for the project
+    * shown: the project's line (its artwork, name, tempo, key and stars), as the notes and tasks cards do
+    * (Share). Bitwig opens the menu of the deepest widget under the mouse that has one (dve.nVd: the first
+    * whose hDc, ja_ unless it says otherwise, is true): off the info line's texts, this. It makes that
+    * widget's items (cfM(menu, x, y, event): none here), then, if the widget lets it (jb_, yes here and for
+    * texts), asks each widget from it up that has a menu (ja_) for theirs (cfM(menu, event)), this among
+    * them; Bitwig's app adds none after (dpN.cfM(menu, event, widget) is empty). The menu shows if it has
+    * anything. No menu while no project's cards are up (a message, a project that can't be read).
+    */
+   static final class MenuArea extends dWb {
+      private final Supplier<Carry.Pair> menu;
+
+      MenuArea(dve content, Supplier<Carry.Pair> menu) {
+         super();
+         this.menu = menu;
+         FzB(IBe.MRY);                                                 // a column, the content filling it
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public boolean ja_() {                                           // protected in Bitwig; public in the compile jar
+         try {
+            return has(menu);
+         } catch (Throwable t) {
+            ProjectPreview.once("the project line's menu", t);
+            return false;
+         }
+      }
+
+      @Override
+      public void cfM(dKW items, eoV event) {                          // protected in Bitwig; public in the compile jar
+         try {
+            add(menu, items);
+         } catch (Throwable t) {
+            ProjectPreview.once("the project line's menu items", t);
+         }
+      }
+
+      /** Whether there is a project to copy from or paste into (the cards are up). */
+      static boolean has(Supplier<Carry.Pair> menu) {
+         try {
+            return menu != null && menu.get() != null;
+         } catch (Throwable t) {
+            ProjectPreview.once("whether there's a Copy and Paste menu", t);
+            return false;
+         }
+      }
+
+      static void add(Supplier<Carry.Pair> menu, dKW items) {
+         try {
+            Carry.Pair pair = menu == null ? null : menu.get();
+            if (pair != null) {
+               pair.items(items);
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("the Copy and Paste menu", t);
+         }
+      }
+   }
+
+   /**
+    * One card's share of the cards' row: its least, wanted and greatest widths (logical px) as given, its
+    * height fixed; the card fills it. The notes' and the tasks' have Copy and Paste Notes, Tasks and Artwork
+    * (menu, as MenuArea): right-clicked anywhere in the card, its own items first (the notes' Make Task and
+    * bullets, the add field's Cut, Copy and Paste), as Bitwig goes up from the widget under the mouse.
+    */
+   static final class Share extends dWb {
+      private final long least;
+      private final long wanted;
+      private final long greatest;                  // Long.MAX_VALUE: no limit
+      private final long height;
+      private final Supplier<Carry.Pair> menu;      // the project's Copy and Paste (null: no menu)
+
+      Share(dve content, long least, long wanted, long greatest, long height) {
+         this(content, least, wanted, greatest, height, null);
+      }
+
+      Share(dve content, long least, long wanted, long greatest, long height, Supplier<Carry.Pair> menu) {
+         super();
+         this.least = least;
+         this.wanted = wanted;
+         this.greatest = greatest;
+         this.height = height;
+         this.menu = menu;
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public boolean ja_() {                                           // protected in Bitwig; public in the compile jar
+         try {
+            return MenuArea.has(menu);
+         } catch (Throwable t) {
+            ProjectPreview.once("a card's menu", t);
+            return false;
+         }
+      }
+
+      @Override
+      public void cfM(dKW items, eoV event) {                          // protected in Bitwig; public in the compile jar
+         try {
+            MenuArea.add(menu, items);
+         } catch (Throwable t) {
+            ProjectPreview.once("a card's menu items", t);
+         }
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(eLY(least), eLY(height));
+      }
+
+      @Override
+      public tfK iH_() {
+         return new tfK(eLY(wanted), eLY(height));
+      }
+
+      @Override
+      public tfK nj_() {
+         return new tfK(greatest == Long.MAX_VALUE ? Long.MAX_VALUE : eLY(greatest), eLY(height));
+      }
+   }
+
    static final class Slot extends dWb {
       private final long fixedWidth;
       private final long fixedHeight;
+      private final boolean grows;                   // the height at least fixedHeight, more if the content asks
 
       Slot(dve content, long width, long height) {
+         this(content, width, height, false);
+      }
+
+      Slot(dve content, long width, long height, boolean grows) {
          super();
          fixedWidth = width;
          fixedHeight = height;
+         this.grows = grows;
          FzB(IBe.MRY);                                                 // a column
          H_();
          HL(content);
@@ -708,7 +1157,82 @@ final class Panel {
       }
 
       private tfK fixed(tfK content, long width) {
-         return new tfK(width, fixedHeight < 0 ? content.IwV() : eLY(fixedHeight));
+         if (fixedHeight < 0) {
+            return new tfK(width, content.IwV());
+         }
+         long height = eLY(fixedHeight);
+         if (grows) {
+            height = Math.max(height, super.iH_().IwV());              // the content's own height, if more
+         }
+         return new tfK(width, height);
+      }
+   }
+
+   /**
+    * One widget at its own width, centred in a fixed height (the name and the magnifier, side by side, each
+    * centred in the display's height).
+    */
+   /**
+    * A widget as wide as it wants to be and no wider (its greatest width is its wanted one), and narrower when
+    * there isn't the room (its least is 0). Weighted in a row it takes the room up to its own width, and the
+    * widgets after it follow straight on: the footer's path (Bitwig's label, cut with "…" when narrower) with
+    * the magnifier at its end.
+    */
+   static final class Fit extends dWb {
+      Fit(dve content) {
+         super();
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public tfK mL_() {
+         try {
+            return new tfK(0, super.mL_().IwV());
+         } catch (Throwable t) {
+            ProjectPreview.once("a fitted widget's least size", t);
+            return new tfK(0, 0);
+         }
+      }
+
+      @Override
+      public tfK nj_() {
+         try {
+            return super.iH_();                                       // its wanted size, and no more
+         } catch (Throwable t) {
+            ProjectPreview.once("a fitted widget's greatest size", t);
+            return new tfK(0, 0);
+         }
+      }
+   }
+
+   static final class Middle extends dWb {
+      private final long tall;
+
+      Middle(dve content, long height) {
+         super();
+         tall = height;
+         FzB(IBe.MRY);                                                 // a column: room above, the widget, room below
+         H_();
+         JJY();
+         HL(content);
+         JJY();
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(super.mL_().FzB(), eLY(tall));
+      }
+
+      @Override
+      public tfK iH_() {
+         return new tfK(super.iH_().FzB(), eLY(tall));
+      }
+
+      @Override
+      public tfK nj_() {
+         return new tfK(super.iH_().FzB(), eLY(tall));                 // no wider than the widget
       }
    }
 
@@ -835,26 +1359,26 @@ final class Panel {
    /**
     * The arranger at a glance, across the page: on a dark canvas one thin lane per track that has arranger
     * clips (in the track list's order), its clips as blocks; the cue markers as accent lines with their
-    * names above; bar numbers below. Or the launcher, two ways: Launcher-H as Bitwig's Arranger has it (a
+    * names above; bar numbers below. Or the launcher, two ways: Launcher (Arrange) as Bitwig's Arranger has it (a
     * row per track with launcher clips, a column per scene with clips, names above, numbers below), or
-    * Launcher-V as its Mix view has it (a column per track, a row per scene, numbers and names at the left);
+    * Launcher (Mix) as its Mix view has it (a column per track, a row per scene, numbers and names at the left);
     * empty scenes are left out. Everything is painted here. It has no children, so it states its own sizes:
-    * a fixed height (Launcher-V's grows with its scenes), any width (a box's sizes otherwise come only from
+    * a fixed height (Launcher (Mix)'s grows with its scenes), any width (a box's sizes otherwise come only from
     * its content).
     */
    static final class Band extends dWb {
-      private static final long HEIGHT = 124;
+      private static final long HEIGHT = 160;        // the arrangement's and Launcher (Arrange)'s (was 124: 30% deeper)
       private static final long NAMES = 14;          // the cue names' row
       private static final long RULER = 14;          // the bar numbers' row
       private static final long SCENE = 12;          // a launcher row, wanted: as tall as its label
-      private static final long TALLEST = 3 * HEIGHT;   // the launcher's band, at the most
+      private static final long TALLEST = 372;       // Launcher (Mix)'s band, at the most (3 × the old 124)
       private final File file;                       // the project (null: nothing to show)
       private final ProjectInfo info;                // null: nothing to show
       private final String note;                     // shown when there are no lanes
       private final boolean launcher;                // the launcher's view, not the arrangement's
       private final int[] trackColours;              // each track's colour (0: none), or null
-      private final boolean vertical;                // the launcher as the Mix view has it (Launcher-V)
-      private final long height;                     // HEIGHT, or Launcher-V's (see launcherHeight)
+      private final boolean vertical;                // the launcher as the Mix view has it (Launcher (Mix))
+      private final long height;                     // HEIGHT, or Launcher (Mix)'s (see launcherHeight)
       private final java.util.function.Consumer<File> stale;   // told when the file was saved since
       private boolean staleTold;
       private long lookedAt;                          // when the file was last looked at
@@ -1051,7 +1575,7 @@ final class Panel {
       }
 
       /**
-       * Launcher-H, the launcher as Bitwig's Arranger has it: a column per scene that has a clip (empty
+       * Launcher (Arrange), the launcher as Bitwig's Arranger has it: a column per scene that has a clip (empty
        * scenes left out; each keeps its number), at most 72 px wide, from the left, on a canvas only as wide
        * as the columns; a row per track with launcher clips, a block for each clip; the scenes' names above,
        * their numbers below.
@@ -1135,7 +1659,7 @@ final class Panel {
       }
 
       /**
-       * Launcher-V, the launcher as Bitwig's Mix view has it: a column per track with launcher clips (in the
+       * Launcher (Mix), the launcher as Bitwig's Mix view has it: a column per track with launcher clips (in the
        * track list's order), at most 72 px wide, from the left of a canvas only as wide as the columns; a row per scene
        * that has a clip (empty scenes left out; each keeps its number), at most 20 px tall, thinner as there
        * are more than the band has room for; a block for each clip; at the left, each scene's number and name

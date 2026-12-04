@@ -57,22 +57,22 @@ the list, and clicking another shows it:
 - **The arrangement band**, across the page: one thin lane per track with clips in the arranger, in the
   tracks' colours, with bar numbers, the cue markers, and the length in bars and minutes.
 
-  ![The arrangement band: the Arrangement, Launcher-H and Launcher-V tabs, a lane per track in its colour, cue markers along the top, bar numbers along the bottom](images/arrangement-band.png)
+  ![The arrangement band: the Arranger, Launcher (Arrange) and Launcher (Mix) tabs, a lane per track in its colour, cue markers along the top, bar numbers along the bottom](images/arrangement-band.png)
   <br>
 
-- **The launcher tabs**: **Launcher-H** and **Launcher-V** show the project's clip launcher instead of its
+- **The launcher tabs**: **Launcher (Arrange)** and **Launcher (Mix)** show the project's clip launcher instead of its
   arrangement, laid out the two ways Bitwig shows it. Scenes with no clips are hidden, so the scene
   numbers can skip (1, 3, 5…). The top right counts the clips and the scenes they're in.
-  - **Launcher-H**, as Bitwig's Arranger shows it: a row per track with launcher clips, a column per
+  - **Launcher (Arrange)**, as Bitwig's Arrange layout shows it: a row per track with launcher clips, a column per
     scene, each scene's number below and its name on top.
 
-    ![The Launcher-H tab: a row per track, a column per scene with clips, scene names along the top](images/launcher-h-band.png)
+    ![The Launcher (Arrange) tab: a row per track, a column per scene with clips, scene names along the top](images/launcher-h-band.png)
 
-  - **Launcher-V**, as Bitwig's Mix view shows it: a column per track, a row per scene, each scene's
+  - **Launcher (Mix)**, as Bitwig's Mix layout shows it: a column per track, a row per scene, each scene's
     number and name at the left. With many scenes the band grows taller, up to three times its height,
     and past that the rows get thinner, with fewer of them labelled.
 
-    ![The Launcher-V tab: a column per track, a row per scene with clips, scene numbers and names at the left](images/launcher-v-band.png)
+    ![The Launcher (Mix) tab: a column per track, a row per scene with clips, scene numbers and names at the left](images/launcher-v-band.png)
 
   The tab you pick stays picked until Bitwig quits. A project with clips in only the arranger or only the
   launcher shows that one.

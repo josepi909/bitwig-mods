@@ -1037,6 +1037,14 @@ final class ProjectInfo {
       return NOTES[keyRoot] + (scale.isEmpty() ? "" : " " + scale);
    }
 
+   /** The tempo as Bitwig's transport shows it: "127.00"; "" when not known. */
+   String tempoDisplay() {
+      if (Double.isNaN(tempo) || tempo <= 0) {
+         return "";
+      }
+      return String.format(java.util.Locale.ROOT, "%.2f", tempo);
+   }
+
    String tempoText() {
       if (Double.isNaN(tempo) || tempo <= 0) {
          return "";
