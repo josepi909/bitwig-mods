@@ -8,6 +8,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,7 +31,14 @@ final class Notes {
    private static final long PAUSE_MS = 800;
    private static final long RETRY_MS = 5000;          // a save that failed (the file held, say) is tried again
    private static final int RETRIES = 24;              // ... for two minutes
-   private static final long MAX_BYTES = 1 << 20;      // a note larger than this isn't read (it isn't a note)
+   static final long MAX_BYTES = 1 << 20;              // a note larger than this isn't read (it isn't a note)
+
+   /**
+    * Text files that are there but couldn't be read (held by another program, larger than MAX_BYTES): shown
+    * as empty, so the first save to one keeps the file as it was beside it before writing (see keepAside).
+    * Until 0.2.0-dev.23 such a file was replaced by what was typed or pasted, and lost.
+    */
+   private static final Set<File> UNREADABLE = ConcurrentHashMap.newKeySet();
 
    private static final ScheduledExecutorService WRITER = Executors.newSingleThreadScheduledExecutor(r -> {
       Thread t = new Thread(r, "Project preview notes");
@@ -90,13 +99,61 @@ final class Notes {
          }
       }
       try {
-         if (!file.isFile() || file.length() > MAX_BYTES) {
+         if (!file.isFile()) {
+            UNREADABLE.remove(file);
             return "";
          }
-         return Files.readString(file.toPath(), StandardCharsets.UTF_8);
+         if (file.length() > MAX_BYTES) {
+            if (UNREADABLE.add(file)) {                                // logged once (the tasks card reads again)
+               ProjectPreview.log("not read, larger than " + MAX_BYTES + " bytes: " + file, null);
+            }
+            return "";
+         }
+         String text = decode(Files.readAllBytes(file.toPath()));
+         UNREADABLE.remove(file);
+         return text;
       } catch (Throwable t) {
+         UNREADABLE.add(file);
          ProjectPreview.once("reading a note", t);
          return "";
+      }
+   }
+
+   /**
+    * A text file's bytes as text, whatever wrote it: UTF-8 (with or without the mark some editors put at the
+    * start), UTF-16 with its mark (Notepad's "Unicode", PowerShell 5's ">"), else Windows' own encoding (an
+    * old editor's accented letters). Until 0.2.0-dev.23 only UTF-8 without the mark: the others couldn't be
+    * read (shown empty) or read the mark as a character (a first task that lost its tick, a rating of 0).
+    * Saved again as UTF-8.
+    */
+   static String decode(byte[] bytes) {
+      int n = bytes.length;
+      if (n >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+         return strictOrWindows(java.util.Arrays.copyOfRange(bytes, 3, n));
+      }
+      if (n >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+         return new String(bytes, 2, n - 2, StandardCharsets.UTF_16LE);
+      }
+      if (n >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+         return new String(bytes, 2, n - 2, StandardCharsets.UTF_16BE);
+      }
+      return strictOrWindows(bytes);
+   }
+
+   private static String strictOrWindows(byte[] bytes) {
+      try {
+         return StandardCharsets.UTF_8.newDecoder()
+               .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+               .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+               .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+      } catch (java.nio.charset.CharacterCodingException notUtf8) {
+         java.nio.charset.Charset windows;
+         try {
+            windows = java.nio.charset.Charset.forName("windows-1252");
+         } catch (Throwable t) {
+            windows = StandardCharsets.ISO_8859_1;
+         }
+         return new String(bytes, windows);
       }
    }
 
@@ -183,6 +240,10 @@ final class Notes {
    }
 
    private static void write(File file, String text) throws IOException {
+      if (UNREADABLE.contains(file) && file.isFile()) {
+         keepAside(file);                                              // what couldn't be read isn't lost
+      }
+      UNREADABLE.remove(file);
       if (text.strip().isEmpty()) {
          Files.deleteIfExists(file.toPath());                          // an emptied note: no file
          return;
@@ -192,12 +253,32 @@ final class Notes {
          throw new IOException("the project's folder isn't there");
       }
       File temporary = new File(folder, "." + file.getName() + ".saving");
-      Files.writeString(temporary.toPath(), text, StandardCharsets.UTF_8);
+      Files.write(temporary.toPath(), text.getBytes(StandardCharsets.UTF_8));   // a stray half of an emoji
+                                                                       // becomes "?" (writeString refused it)
       try {
          Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING,
                StandardCopyOption.ATOMIC_MOVE);
       } catch (IOException atomicFailed) {
          Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
+   }
+
+   /**
+    * A text file that couldn't be read, moved aside before it is written: "Song.notes.txt" becomes
+    * "Song.notes (kept 2026-12-05 02.49.00).txt" beside it, so nothing typed or pasted replaces it. Fails
+    * (and the save is tried again) while the file is held.
+    */
+   private static void keepAside(File file) throws IOException {
+      String name = file.getName();
+      String stem = name.toLowerCase(Locale.ROOT).endsWith(".txt") ? name.substring(0, name.length() - 4) : name;
+      String when = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern(
+            "yyyy-MM-dd HH.mm.ss", Locale.ROOT));
+      File kept = new File(file.getParentFile(), stem + " (kept " + when + ").txt");
+      for (int i = 2; kept.exists() && i < 100; i++) {
+         kept = new File(file.getParentFile(), stem + " (kept " + when + " " + i + ").txt");
+      }
+      Files.move(file.toPath(), kept.toPath());                        // never over another file
+      ProjectPreview.log("couldn't read " + file + ", so it was kept as " + kept.getName()
+            + " before saving", null);
    }
 }

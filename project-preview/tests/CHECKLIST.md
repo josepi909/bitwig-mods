@@ -89,7 +89,11 @@ note the step, and run `python3 tests/run.py logs`.
    unchanged. Paste again into a third project: works (the copy is kept). On the project copied from: no
    Paste. An unsaved project: neither.
 8. Artwork: **Choose…** a PNG; hover for the pencil and the cross; remove it; drop a JPEG from Finder.
-9. MASTER RECORDINGS: play a take, stop it; play one while another plays. Right-click → **Rename…**:
+9. MASTER RECORDINGS: play a take, stop it; play one while another plays. While recording, click the take
+   being recorded: no "Error loading files" from Bitwig, the header says "STILL RECORDING" for a few
+   seconds, whole (dev.23's longer notice was cut off); the strip keeps the newest finished take, and loads the new one once it is finished
+   (dev.22: Bitwig's error for its unfinished "RREC" file). After it, `tests/run.py logs`: no "reading a
+   recording's length" error. Right-click → **Rename…**:
    a new name works; a name another take has, or one with `/`, is refused with the reason. With more
    takes than fit, the list scrolls (mouse wheel, scroll bar), no sideways scrolling.
    The card is narrow (240 px), no gap between a take's date and its length; Notes and Tasks are as
@@ -102,10 +106,34 @@ note the step, and run `python3 tests/run.py logs`.
    Right-click a take: **Delete** under Rename…. Delete one (playing, starred): it stops, leaves the list,
    is in the Trash (Finder: Put Back returns it; the list shows it again, its star gone). The strip loads
    the newest take. Not offered while recording. On Windows it goes to the Recycle Bin.
+   Delete a take, then click another project at once: it shows straight away (dev.23: Delete has its own
+   thread; it held project reads up to 30 s). WINDOWS (VM): Delete a take that was just playing: it goes to
+   the Recycle Bin within a few seconds (no 30 s wait, no "Couldn't delete"). A take on a USB stick or a
+   network share: Windows asks "permanently delete?"; Cancel keeps it ("Couldn't delete"); until dev.23 it
+   was deleted for good without asking.
+   CLICK A NAME (dev.24): click a take's name (or its date): it shows in the strip, not playing; the strip's
+   play button plays it. Click another take's name while one plays: the playing one stops, the clicked one
+   is loaded. Click the name of the take playing: it keeps playing. The play icon and the star still do
+   their own thing; a double-click on a name does nothing more. While recording, the take being recorded's
+   name: "STILL RECORDING".
+   MAGNIFIER (dev.24): beside MASTER RECORDINGS (none with no takes), its middle about level with the
+   label's, the label where it was (in line with NOTES and TASKS); click it: Finder opens the
+   master-recordings folder (Windows: Explorer).
+   DROPPED FILES (dev.24): drop an MP3, a FLAC and an AIFF into master-recordings: each shows within two
+   seconds, by its file date, and plays; the AIFF has a length, the MP3 and FLAC none. Rename the MP3:
+   it stays an .mp3. A take's MP3 copy beside its WAV (same name): one row, the WAV. A text file there: not
+   listed.
+9c. TEXT FILES (dev.23): in a text editor, save a project's .tasks.txt as "UTF-8 with BOM" (Notepad) and
+   another's as UTF-16 ("Unicode"): both show their tasks, the first task keeps its tick. A .notes.txt in
+   an old encoding with accents (é) reads with them. Make a .notes.txt over 1 MB: the card shows it empty;
+   type a letter: the old file is kept beside it as "<name>.notes (kept <date time>).txt", nothing lost.
+   Paste notes into a project whose notes would pass 1 MB: not pasted (the log says so), tasks still are.
+   A task pasted over 500 characters with an emoji at the cut: saved (no endless "couldn't save").
 9a. A project with no artwork: a camera with a + in the middle of the square (a + until dev.19), lighter
    under the mouse; click it: the file dialog. Dropping an image still works.
 9b. The project's stars, under the tempo and key, each whole (not cut at its edges) and a little bigger than in
    dev.18 (19 px, the icon's own size): click the third star (three lit), click it again (none);
+   the unlit ones a lighter grey than the takes' unstarred stars (dev.24: Medium Light Text);
    click another project and back: the rating stays (`<project>.rating.txt` beside the project).
    The magnifier beside the name shows the project in Finder / Explorer.
 

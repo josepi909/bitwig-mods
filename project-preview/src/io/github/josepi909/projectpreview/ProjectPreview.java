@@ -77,6 +77,27 @@ final class ProjectPreview {
       });
    }
 
+   /**
+    * A take moved to the Trash: on a thread of its own, as it waits for the system (on Windows maybe for the
+    * user's answer), so the files thread's reads (a project clicked, the takes looked for) don't wait for
+    * it. Until 0.2.0-dev.23 on the files thread: "Reading…" waited up to 30 s behind a Delete.
+    */
+   private static final ExecutorService TRASHER = Executors.newSingleThreadExecutor(r -> {
+      Thread t = new Thread(r, "Project preview trash");
+      t.setDaemon(true);
+      return t;
+   });
+
+   static void trashing(Runnable work) {
+      TRASHER.execute(() -> {
+         try {
+            work.run();
+         } catch (Throwable t) {
+            once("moving a take to the Trash", t);
+         }
+      });
+   }
+
    static void background(Runnable work) {
       READER.execute(() -> {
          try {

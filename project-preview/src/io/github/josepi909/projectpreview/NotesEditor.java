@@ -314,19 +314,28 @@ final class NotesEditor extends ecR {
 
    /**
     * Notes pasted from another project (Paste Notes and Tasks): after the note's last line, a blank line
-    * between, as if typed there, so the editor shows them and saves them as it saves typing (changed).
+    * between, as if typed there, so the editor shows them and saves them as it saves typing (changed). Not
+    * when the note would grow past what is read back (Notes.MAX_BYTES): false, nothing pasted (until
+    * dev.23 it was pasted, and the note then showed empty).
     */
-   void append(String more) {
+   boolean append(String more) {
       try {
          if (more == null || more.isBlank()) {
-            return;
+            return true;
          }
          String now = text.UNj();
          String gap = now.isBlank() ? "" : now.endsWith("\n\n") ? "" : now.endsWith("\n") ? "\n" : "\n\n";
          String add = now.isBlank() ? more : gap + more;
+         long bytes = (long) now.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+               + add.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+         if (bytes > Notes.MAX_BYTES) {
+            return false;
+         }
          text.cfM(add, text.IwV());                                    // inserted at the end (ecL.cfM(String, int))
+         return true;
       } catch (Throwable t) {
          ProjectPreview.once("pasting notes", t);
+         return false;
       }
    }
 

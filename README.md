@@ -5,7 +5,7 @@ is in a folder of its own, with its source, and is released as `<mod-id>-<versio
 
 | Mod | What it does |
 |---|---|
-| [Project: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename and record. **Beta**, tested on macOS and Windows. |
+| [Project: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, your rating, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename, delete and record. **Beta**, tested on macOS and Windows. |
 
 ![Project Preview at the bottom of Bitwig's Dashboard](project-preview/images/dashboard.png)
 

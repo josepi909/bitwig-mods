@@ -27,7 +27,14 @@ final class Tasks {
    /** A task's text as kept: on one line, without spaces at its ends, at most MAX_TEXT characters. */
    static String clip(String text) {
       String line = text == null ? "" : text.replace('\n', ' ').replace('\r', ' ').strip();
-      return line.length() <= MAX_TEXT ? line : line.substring(0, MAX_TEXT).strip();
+      if (line.length() <= MAX_TEXT) {
+         return line;
+      }
+      int end = MAX_TEXT;
+      if (Character.isHighSurrogate(line.charAt(end - 1))) {
+         end--;                                                        // not through an emoji (its file then
+      }                                                                // couldn't be saved, until dev.23)
+      return line.substring(0, end).strip();
    }
 
    /** One task: done or not, what it says (one line), and pinned or not (a pinned task is never done). */

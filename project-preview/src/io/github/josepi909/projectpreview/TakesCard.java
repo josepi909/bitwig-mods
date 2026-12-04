@@ -5,6 +5,7 @@ import bitwig.obf.aBW;                                                  // a win
 import bitwig.obf.aCp;                                                  // a window: its projects, the active one
 import bitwig.obf.aXa;                                                  // the browser's preview strip: play, stop, waveform
 import bitwig.obf.dAa;                                                  // a button: text and/or icon, and a click action
+import bitwig.obf.dJH;                                                  // a mouse press, handed to the widget it is for
 import bitwig.obf.dKW;                                                  // a context menu, as it is made
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dnF;                                                  // a padding around one widget: left, right, top, bottom
@@ -50,10 +51,12 @@ import java.util.WeakHashMap;
  * changed projects crashed Bitwig's audio engine). The next take played makes a new strip, on that
  * project's player. With no project open a take plays on the mod's own player (see Player), without a
  * strip. Clicking a take's icon plays it (and stops any
- * other); clicking it again stops it.
+ * other); clicking it again stops it. Clicking anywhere else on the take (its name, its date) loads it into
+ * the strip without playing it (dev.24, see cue). The magnifier beside the card's label opens the
+ * master-recordings folder in Finder (Explorer).
  *
  * Right-click a take for Rename…: Bitwig's name prompt, the name as the row shows it; the file is renamed
- * beside the others (".wav" and the recorder's date kept, so the take keeps its time and its place). Or
+ * beside the others (its extension and the recorder's date kept, so the take keeps its time and its place). Or
  * Delete, under it: the take goes to the Trash (the Recycle Bin on Windows), so it can be put back.
  *
  * Under it all, across the card, the record bar (see Recorder). The takes are looked for off the UI
@@ -496,7 +499,9 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     * another file stops it. cfM(path, false) loads and doesn't play, whatever the auto-preview toggle says
     * (the toggle is asked only when the flag is true). Not while the player is loading a file either: a file
     * asked for then is kept for after it, and played then if the auto-preview toggle is on. Not while the
-    * project is recording (the newest take may be the one being written): once it has stopped. A take
+    * project is recording (the newest take may be the one being written): once it has stopped. Never a take
+    * Bitwig is still finishing ("RREC", see Recordings.written), even after the recording stops: the newest
+    * finished one meanwhile, the newest once it is finished. A take
     * written to since it was loaded is loaded again: Bitwig's player doesn't read a file again when it is
     * asked for the one it has (hgq.MRY), so "" is asked for first (MRY: noted, nothing loaded).
     */
@@ -513,7 +518,19 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          if (bitwig.tp2() || loading(bitwig) || wanted != null) {
             return;                                                    // playing, loading, or a take clicked waits
          }
-         Recordings.Take newest = takes.get(0);
+         Recordings.Take newest = null;                                // the newest finished take: one Bitwig is
+         for (Recordings.Take take : takes) {                          // still writing can't be opened yet
+            if (take.written) {
+               newest = take;
+               break;
+            }
+         }
+         if (newest != takes.get(0)) {
+            preloadPending = true;                                     // the newest, once it is finished
+         }
+         if (newest == null) {
+            return;
+         }
          String path = newest.file.getPath();
          if (path.equals(loaded) && newest.version().equals(loadedVersion)) {
             return;                                                    // loaded, as it is now
@@ -724,6 +741,32 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          return true;
       }
 
+      /**
+       * A left press on the take away from its play icon and its star: the take loaded into the strip, not
+       * played (cue). Bitwig's window (dpl) hands a left press first to the press tracker of a button under
+       * the mouse (the icon's, the star's: they keep theirs); else it looks for the deepest widget under the
+       * mouse that takes one (dvR: dve.cfM(x, y, keys), false by default; children first, enQ) and hands it
+       * the press (dve.cfM(dJH)). The row's name, date and length take none, so the row does.
+       */
+      @Override
+      public boolean cfM(double x, double y, eoV keys) {               // protected in Bitwig; public in the compile jar
+         try {
+            return true;
+         } catch (Throwable t) {
+            ProjectPreview.once("a take's click", t);
+            return false;
+         }
+      }
+
+      @Override
+      public void cfM(dJH press) {                                     // protected in Bitwig; public in the compile jar
+         try {
+            ProjectPreview.ui(() -> cue(take));                        // after the press: the rows are made again
+         } catch (Throwable t) {
+            ProjectPreview.once("clicking a take", t);
+         }
+      }
+
       @Override
       public void cfM(dKW menu, eoV event) {                           // protected in Bitwig; public in the compile jar
          try {
@@ -773,7 +816,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    /**
     * Asks for the take's new name (Bitwig's name prompt, the name as the row shows it), then renames its file
-    * off the UI thread: the new name, the recorder's date if it had one, ".wav", in the same folder. A name
+    * off the UI thread: the new name, the recorder's date if it had one, its extension, in the same folder. A name
     * another take has (told apart without case: on most disks "Take" and "take" are one file) keeps the
     * prompt open, saying so; it is told from the takes as last listed, without the disk. The take is stopped
     * and let go of first (Windows can't rename a file a player has open). A rename that fails says so in the
@@ -785,7 +828,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          File folder = old.getParentFile();
          String stamp = Recordings.stamp(old);
          NamePrompt.ask(this, "Rename Take", take.name, name -> {
-            File target = new File(folder, name + stamp + ".wav");
+            File target = new File(folder, name + stamp + Recordings.suffix(old));
             if (target.getName().equals(old.getName())) {
                return null;                                            // the same name: nothing to do
             }
@@ -803,15 +846,16 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    /**
     * A take deleted (its menu's Delete, under Rename…): stopped and let go of, as for a rename, then moved to
-    * the Trash on the files thread (Recordings.trash: the Recycle Bin on Windows), so it can be put back; never
-    * deleted outright. A starred take's star goes with it. One that can't be moved says so in the header.
+    * the Trash on a thread of its own (Recordings.trash: the Recycle Bin on Windows, which asks before
+    * deleting for good where there is none), so it can be put back. A starred take's star goes with it, on
+    * the files thread as stars are written. One that can't be moved says so in the header.
     */
    private void delete(Recordings.Take take) {
       try {
          File file = take.file;
          boolean starred = take.favourite;
          letGo(file);
-         ProjectPreview.files(() -> trash(file, starred));
+         ProjectPreview.trashing(() -> trash(file, starred));
       } catch (Throwable t) {
          ProjectPreview.once("deleting a take", t);
       }
@@ -821,14 +865,16 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       try {
          Recordings.trash(file);
          ProjectPreview.log("take moved to the Trash: " + file.getName(), null);
-         if (starred) {
-            try {
-               Recordings.star(file, false);                           // off favourites.txt
-            } catch (Throwable t) {
-               ProjectPreview.log("couldn't take the star of " + file.getName() + " off", t);
+         ProjectPreview.files(() -> {
+            if (starred) {
+               try {
+                  Recordings.star(file, false);                        // off favourites.txt
+               } catch (Throwable t) {
+                  ProjectPreview.log("couldn't take the star of " + file.getName() + " off", t);
+               }
             }
-         }
-         ProjectPreview.ui(this::relook);
+            ProjectPreview.ui(this::relook);
+         });
       } catch (Throwable t) {
          ProjectPreview.log("couldn't move the take " + file.getName() + " to the Trash", t);
          ProjectPreview.ui(() -> {
@@ -838,10 +884,15 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
-   /** Whether another take, as last listed, has the file name (told apart without case). */
+   /**
+    * Whether another take, as last listed, has the name: its file's name without its extension, told apart
+    * without case ("Take.mp3" beside "Take.wav" would show two takes of one name, and the MP3 would be taken
+    * for the WAV's copy and hidden, see Recordings).
+    */
    private boolean taken(File target, File old) {
       for (Recordings.Take other : takes) {
-         if (!other.file.equals(old) && other.file.getName().equalsIgnoreCase(target.getName())) {
+         if (!other.file.equals(old) && Recordings.stem(other.file.getName())
+               .equalsIgnoreCase(Recordings.stem(target.getName()))) {   // "Take.mp3" beside "Take.wav": one name
             return true;
          }
       }
@@ -1108,7 +1159,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          Recordings.Take y = b.get(i);
          if (!x.file.equals(y.file) || !x.name.equals(y.name) || !x.when.equals(y.when)
                || Double.compare(x.seconds, y.seconds) != 0 || !x.version().equals(y.version())
-               || x.favourite != y.favourite) {
+               || x.favourite != y.favourite || x.written != y.written) {
             return false;
          }
       }
@@ -1117,6 +1168,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    private void click(Recordings.Take take) {
       try {
+         if (!take.written) {                                          // the take Bitwig is still writing: Bitwig
+            notice("Still recording");                                // can't open it (Recordings.written); in
+                                                                       // the header's room (dev.23's was cut off)
+            return;
+         }
          checkPlayer();
          if (bitwig == null) {
             makeFailed = false;                                        // a click tries again
@@ -1152,6 +1208,59 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
+   /**
+    * A take clicked away from its icon (its name, its date): loaded into Bitwig's preview strip without
+    * playing it, so its waveform shows; the strip's play button, or the take's icon, plays it. cfM(path,
+    * false) loads and doesn't play, whatever the auto-preview toggle says (see preload). Loading another file
+    * stops the one playing; the take already loaded, as it is now, is left as it is (playing or not). A take
+    * Bitwig is still writing can't be opened (Recordings.written). With no Bitwig player (no project open)
+    * nothing is loaded: the mod's own player has no strip.
+    */
+   private void cue(Recordings.Take take) {
+      try {
+         if (L_()) {
+            return;                                                    // disposed: replaced by a newer card
+         }
+         if (!take.written) {
+            notice("Still recording");
+            return;
+         }
+         checkPlayer();
+         if (bitwig == null) {
+            makeFailed = false;                                        // a click tries again
+            makePlayer();
+         }
+         if (bitwig == null) {
+            return;
+         }
+         String path = take.file.getPath();
+         if (path.equals(loaded) && take.version().equals(loadedVersion)) {
+            return;                                                    // loaded, as it is now
+         }
+         Player.stop();                                                // no two players at once
+         if (path.equals(loaded)) {
+            bitwig.cfM("", false);                                     // written to since it was loaded: read again
+         }
+         bitwig.cfM(path, false);
+         loaded = path;
+         loadedVersion = take.version();
+         wanted = null;                                                // a take clicked to play while loading: not now
+         refresh();
+      } catch (Throwable t) {
+         ProjectPreview.once("loading a take into Bitwig's preview strip", t);
+      }
+   }
+
+   /** The magnifier beside the label: the master-recordings folder opened in Finder (off the UI thread). */
+   private void openRecordings() {
+      try {
+         File folder = new File(project.getParentFile(), "master-recordings");
+         ProjectPreview.background(() -> Panel.openFolder(folder));
+      } catch (Throwable t) {
+         ProjectPreview.once("opening the master recordings", t);
+      }
+   }
+
    /** The header and the rows as things stand. */
    private void refresh() {
       try {
@@ -1160,7 +1269,20 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          }
          int n = takes.size();
          String text = notice != null ? notice : "Master recordings";  // a notice for a few seconds (see tick)
-         header.cfM(Panel.label(text));
+         dWb top = dWb.IwV(4);                                         // a row: the label, the magnifier (dev.24)
+         dWb label = dWb.UNj(0);                                       // the label at the top, at its own height,
+         label.HL(Panel.label(text));                                  // ... as before (in line with the other
+         label.JJY();                                                  // cards' labels)
+         top.HL(label);
+         if (n > 0) {                                                  // takes listed: the folder is there
+            dAa reveal = dAa.mtS();
+            reveal.TMF("search.svg");                                  // the magnifier, as beside the project's name
+            reveal.Hnt(this::openRecordings);
+            reveal.tp2(HOVER);
+            top.HL(new Panel.Middle(new Panel.Box(reveal, 16, 16), HEADER_HEIGHT));   // the whole icon
+         }
+         top.JJY();
+         header.cfM(top);
          dWb rows = dWb.UNj(0);                                        // a column of all the takes (it scrolls)
          List<Object[]> stars = new ArrayList<>();                     // {star, starred}: tinted once shown
          if (n == 0) {

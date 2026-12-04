@@ -93,8 +93,8 @@ final class Carry {
             if (!here.equals(project.get())) {
                return;                                                 // the cards were made again meanwhile
             }
-            if (notes != null && !copiedNotes.isBlank()) {
-               notes.append(copiedNotes);
+            if (notes != null && !copiedNotes.isBlank() && !notes.append(copiedNotes)) {
+               Panel.note("notes not pasted: the project's notes would be longer than a note is read back");
             }
             if (tasks != null && !copiedTasks.isEmpty()) {
                tasks.append(new ArrayList<>(copiedTasks));

@@ -3,9 +3,9 @@
   "mod": {
     "id": "project-preview",
     "name": "Project: Project Preview",
-    "version": "0.2.0-dev.22",
+    "version": "0.2.0-dev.1",
     "author": "josepi909",
-    "description": "Click a project on the Dashboard to see what's in it without opening it: its tempo and key, its arrangement and clip launcher at a glance, its artwork, your notes and a task list, and its master recordings, which you can play, rename and record. Notes and tasks are plain text files beside the project. The .bwproject is never changed. Beta, tested on macOS and Windows.",
+    "description": "Click a project on the Dashboard to see what's in it without opening it: its tempo and key, your rating, its arrangement and clip launcher at a glance, its artwork, your notes and a task list, and its master recordings, which you can play, rename, delete and record. Notes, tasks and ratings are plain text files beside the project. The .bwproject is never changed. Beta, tested on macOS and Windows.",
     "area": "Dashboard",
     "documentation": "readme",
     "tags": [

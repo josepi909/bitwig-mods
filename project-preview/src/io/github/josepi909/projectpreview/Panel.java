@@ -497,10 +497,34 @@ final class Panel {
          } else {
             command = List.of("xdg-open", file.getAbsoluteFile().getParent());
          }
-         new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+         launch(command);
       } catch (Throwable t) {
          ProjectPreview.once("opening Finder at the project", t);
       }
+   }
+
+   /**
+    * A folder opened in Finder (Explorer, the file manager), showing what is in it: the takes' folder (the
+    * MASTER RECORDINGS card's magnifier, dev.24). Run off the UI thread.
+    */
+   static void openFolder(File folder) {
+      try {
+         if (!folder.isDirectory()) {
+            return;                                                    // gone since the takes were listed
+         }
+         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+         String path = folder.getAbsolutePath();
+         launch(os.contains("mac") ? List.of("open", path)
+               : os.contains("win") ? List.of("explorer.exe", path) : List.of("xdg-open", path));
+      } catch (Throwable t) {
+         ProjectPreview.once("opening Finder at the master recordings", t);
+      }
+   }
+
+   private static void launch(List<String> command) throws java.io.IOException {
+      Process shown = new ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+      shown.getOutputStream().close();                                 // no input (its pipe freed now, not at GC)
    }
 
    /**
@@ -537,8 +561,12 @@ final class Panel {
          displaySpot.cfM(column);
          eff colours = theme().BAa();                                  // tinted once shown, as the takes' stars
          eeY on = colours.cfM("Accent (default)");
+         eeY off = colours.x3t();                                      // Medium Light Text: an empty star shows
+         if (off == null) {                                            // (dev.24; Subtle Light Text, the takes'
+            off = colours.Dah();                                       // unstarred grey, was too dark here)
+         }
          for (int i = 0; i < stars.size(); i++) {
-            stars.get(i).VpW().setValue(i < shownRating && on != null ? on : colours.Dah());   // icon_color_style
+            stars.get(i).VpW().setValue(i < shownRating && on != null ? on : off);   // icon_color_style
          }
       } catch (Throwable t) {
          ProjectPreview.once("the tempo, key and stars under the name", t);
