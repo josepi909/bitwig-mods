@@ -5,22 +5,25 @@ is in a folder of its own, with its source, and is released as `<mod-id>-<versio
 
 | Mod | What it does |
 |---|---|
-| [Project: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, your rating, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename, delete and record. **Beta**, tested on macOS and Windows. |
+| [Project: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, your rating, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename, delete and record. **Beta**: 0.2.0 tested on macOS, not yet on Windows or Linux. |
+| [Project: Project Browser](project-browser/) | A Finder for your projects as its own Dashboard entry: each project folds out to its versions, with artwork, stars and colours, filters, sorting, folders to scan and a search by name. Click a project and Project Preview shows it. Needs Project Preview. **Beta**, tested on macOS. |
 
-![Project Preview at the bottom of Bitwig's Dashboard](project-preview/images/dashboard.png)
+The two are made to be used together: the Browser finds a project, the Preview shows what's in it.
+
+![Project Browser's list and Project Preview at the bottom of Bitwig's Dashboard](project-preview/images/dashboard.png)
 
 ## Installing
 
 **In Patchbay Launcher** (0.9.6 or later): open **Sources**, find `josepi909/bitwig-mods` in the source
 list and add it (or **Sources → Mods → + Add**, type `josepi909/bitwig-mods`, click **Check**). Then
-install the mod from the Mods list, tick it, click **Load**, and start Bitwig from Patchbay. The
+install the mods from the Mods list, tick them, click **Load**, and start Bitwig from Patchbay. The
 Launcher keeps it up to date.
 
 **Or by hand:**
 
-1. Download `project-preview-<version>.zip` from [Releases](https://github.com/josepi909/bitwig-mods/releases).
+1. Download `project-preview-<version>.zip` (and `project-browser-<version>.zip`) from [Releases](https://github.com/josepi909/bitwig-mods/releases).
    Don't unzip it.
-2. In Patchbay: **Mods → Add Mod…**, pick the ZIP, tick the mod, then click **Load**.
+2. In Patchbay: **Mods → Add Mod…**, pick each ZIP, tick the mods, then click **Load**.
 3. Start Bitwig from Patchbay.
 
 ## Problems

@@ -1,0 +1,6 @@
+Project Browser's library: what it found when it scanned your project folders.
+
+versions.tsv  one line per project version (.bwproject) and what's in it
+folders.txt   the folders it scans, one a line
+
+Rebuilt by scanning, so these files can be deleted: the next scan makes them again.
