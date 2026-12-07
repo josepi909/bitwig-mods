@@ -49,6 +49,7 @@ final class NotesEditor extends ecR {
    private final Supplier<File> project;     // the .bwproject, or null while there is none
    private final long width;                 // logical px
    private final long height;                // logical px; below 0: as tall as it is given
+   private Card card;                        // the card it is in (null: none), told the notes' height
    private File savedFor;                    // the project the note was last read or saved for
    private long lookedAt;
    private final Consumer<String> makeTask;  // Make Task: the selected text, to the tasks card (or null)
@@ -69,8 +70,14 @@ final class NotesEditor extends ecR {
          dWb column = dWb.UNj(2);                                      // a column
          column.HL(dnF.cfM(Panel.label("Notes"), 3, 0, 0, Panel.UNDER_LABEL));   // in line with the editor's text;
                                                                        // the first line in line with the other cards'
-         column.cfM(create(project, Math.max(60L, width - 14), -1, note, makeTask, pair), 1.0f);   // the rest
-         return new Card(dnF.cfM(column, 7, 7, 9, 5), width, height);
+         dve editor = create(project, Math.max(60L, width - 14), -1, note, makeTask, pair);
+         column.cfM(editor, 1.0f);                                     // the rest
+         Card card = new Card(dnF.cfM(column, 7, 7, 9, 5), width, height);
+         if (editor instanceof NotesEditor made) {                     // the card's height for all the notes, told
+            card.editor = made;                                        // as the editor draws (see Card.measure)
+            made.card = card;
+         }
+         return card;
       } catch (Throwable t) {
          ProjectPreview.once("the notes card", t);
          return create(project, width, height, note, makeTask, pair);
@@ -78,9 +85,34 @@ final class NotesEditor extends ecR {
    }
 
    /** The card: its content on a rounded patch of the tiles' grey. */
-   private static final class Card extends dWb {
+   static final class Card extends dWb {
       private final long width;               // logical px
       private final long height;              // logical px; below 0: as big as it is given
+      private NotesEditor editor;             // the editor in it (null: none could be made)
+      /** Told the height (logical px) the card needs to show all its notes, when that changes (see Fold). */
+      java.util.function.LongConsumer need;
+      private final Fold.Need told = new Fold.Need();
+
+      /**
+       * The card's height for all the notes: what it has round the editor (its label, its edges), the notes'
+       * lines as wrapped at the editor's width (ecl.EUG) at their height (ecl.FFu, device px), and a little
+       * for the editor's own edges. Worked out as the editor draws (typing, a new width), once it is laid out.
+       */
+      void measure(int lines, long line) {
+         try {
+            if (need == null || editor == null || line <= 0 || yiX() <= 0 || editor.yiX() <= 0) {
+               return;
+            }
+            long device = yiX() - editor.yiX() + Math.max(1, lines) * line + eLY(10L);
+            long px = (device * 1000 + eLY(1000L) - 1) / Math.max(1, eLY(1000L));
+            if (told.take(px)) {
+               java.util.function.LongConsumer to = need;
+               ProjectPreview.ui(() -> to.accept(px));                 // after this paint, not in it
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("measuring the notes", t);
+         }
+      }
 
       Card(dve content, long width, long height) {
          super();
@@ -511,6 +543,14 @@ final class NotesEditor extends ecR {
          }
       } catch (Throwable t) {
          ProjectPreview.once("noting the notes' selection", t);
+      }
+      try {
+         ecl view = QOl();
+         if (card != null && view != null) {
+            card.measure(view.EUG(), view.FFu());                      // the card's height for all the notes
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("measuring the notes' lines", t);
       }
       try {
          look();

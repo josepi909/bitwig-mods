@@ -101,7 +101,7 @@ note the step, and run `python3 tests/run.py logs`.
    hovering it shows the whole name.
    Each play arrow's middle level with the middle of its take's name, close to the card's left edge, the
    name just after it; each star clear of the scroll bar.
-   Exactly five takes in sight, none cut in half at the bottom; more than five scroll.
+   Exactly four takes in sight (five until 0.2.0-dev.21), none cut in half at the bottom; more than four scroll.
    Each star level with its take's length ("0:11"), as in dev.16.
    Right-click a take: **Delete** under Rename…. Delete one (playing, starred): it stops, leaves the list,
    is in the Trash (Finder: Put Back returns it; the list shows it again, its star gone). The strip loads
@@ -156,3 +156,512 @@ installed.
 
 MEMORY (0.2.0-dev.15): click through 30+ projects, a few times over, with Activity Monitor open on
 Bitwig Studio: its memory settles rather than climbing with every click (replaced cards are disposed).
+
+FOLD (0.2.0-dev.3): the arrow at the preview's top right.
+
+1. Click the arrow: the three boxes shrink to a short strip (each box's label and first lines; Master
+   Recordings shows the newest take's name, its date and "and N more", or "None yet."). The arrow points
+   right. The arrangement moves up; the list above gets the room. Click again: full height, arrow down.
+2. Folded to the strip: type in the notes, tick a task, add a task. All work; the boxes scroll.
+3. Right-click the arrow: "When folded", then Short strip, Hide the boxes, Fit what's in them; the one in
+   use has a dot after it. Only these (no Copy/Paste items under them).
+4. Pick "Hide the boxes": the three boxes go, the arrow points right. Click the arrow: they are back.
+5. Pick "Fit what's in them": the boxes are as tall as the fullest one needs (at least one take's room plus
+   the player strip and the record bar; never taller than unfolded). Add tasks or type lines of notes:
+   the boxes grow, to full height at the most, then scroll. Delete them: the boxes shrink again. Nothing
+   flickers between two heights.
+6. Fitted, click through projects with many and few notes, tasks and takes: each fits. A small jump right
+   after a click (the boxes measured once drawn) is expected.
+7. Fitted or unfolded, play a take, then fold with the arrow: playback stops (the box is made again), no
+   crash. Unfold: the takes are back, play works.
+8. A take playing in an open project, then fold to the strip, switch project tabs, close the project. No
+   crash.
+9. Quit Bitwig folded (each of the three ways in turn) and start it again: the preview comes back folded
+   the same way. Quit unfolded: it comes back unfolded.
+10. Quick Start and back to Recent Projects; a project that can't be read; no project clicked yet
+    ("Click a project…"): the arrow is there and folds; nothing odd.
+11. Resize Bitwig's window narrower and wider while fitted: the boxes follow as the lines wrap.
+
+FOLD, THE ARRANGEMENT AREA (0.2.0-dev.4): the second arrow, at the right end of the ARRANGER / LAUNCHER row.
+
+1. Click it: the arrangement shrinks to a short strip (64 px: thinner lanes, the bar numbers still under
+   them). The arrow points right. Click again: full height.
+2. Folded, switch between ARRANGER, LAUNCHER (ARRANGE) and LAUNCHER (MIX): each shows as a short strip.
+3. Right-click the arrow: "When folded", Short strip, Hide the view, Fit what's in it (a dot after the one
+   in use). Hide: only the tabs' row stays (the tabs still switch; the text at the right still shows).
+   Fit: a project with three tracks gets a low band, one with many gets up to the full height; LAUNCHER
+   (MIX) is as tall as its scenes need.
+4. The two arrows are independent: fold the boxes one way and the arrangement another.
+5. Quit and start Bitwig: both folds come back as they were left.
+6. Folded any way, click through projects, one that can't be read, and "Click a project…": nothing odd.
+
+FIT WITH NO TAKES (0.2.0-dev.4): boxes folded with "Fit what's in them".
+
+7. A project with no master recordings and few notes and tasks: the row is short (about 100 px); Master
+   Recordings says "None yet." with no player and no "Open this project to record it".
+8. A project with takes: Master Recordings is the full box (player, record bar), as tall as its takes need.
+9. With the fitted empty project open in Bitwig: unfold, record a take with REC, fold again: the full box
+   shows the take. Delete the take (right-click it): the short "None yet." box is back.
+
+## COMPACT VIEW (0.2.0-dev.5)
+
+**The menu**
+
+1. Right-click the fold arrow at the preview's top right. The menu's heading is **View**, with four items:
+   **Expanded view**, **Compact view**, **Hide the boxes**, **Fit what's in them**. The one in use has a dot.
+2. Pick **Compact view**: the three boxes go short (as "Short strip" did). Pick **Expanded view**: full size
+   again, the arrow points down.
+3. Click the arrow: it folds to the view picked last (Compact view here). Click again: full size.
+4. The arrow at the right of ARRANGER / LAUNCHER has the same four items (its own: **Hide the view**,
+   **Fit what's in it**).
+
+**Master recordings in the compact view**
+
+5. Open a project that has several master recordings, and click it in the Dashboard. Compact view: the box
+   shows the label and a list of the takes (one whole, the top of the next), each with a play icon, its
+   date, length and star, and a thin scroll bar when there are more than fit. No waveform strip, no REC.
+6. Scroll the list with the wheel. Click a take's play icon: it plays through Bitwig, the icon turns to stop.
+   Click it again: it stops. Play one, then another: the first stops.
+7. While a take plays, pick Expanded view: the sound stops, the full box comes with its waveform strip and
+   REC. Back to Compact view: the list again.
+8. Right-click a take in the compact list: Rename… and Delete are there as in the full box.
+9. Click a different project while a take plays: the sound stops.
+10. A project with no takes, Compact view: the box says "None yet.".
+11. With no project open in the window (only the Dashboard): play still works (the mod's own player).
+12. Close the project while the Dashboard shows its compact box, open another: no error, no crash.
+
+## RECORDINGS FOLDERS PER PROJECT, AND THE ORANGE DOT (0.2.0-dev.11)
+
+1. My Projects: click project A. Gear, under "Recordings from": only **This project** (ticked) and
+   **Add folder…**. The folder added in dev.7 or dev.9 for all projects is not listed.
+2. Add folder…: choose a folder that holds audio files. The recordings box lists A's own takes under "This
+   project" and the folder's under its name. Each take of the added folder has a small **orange dot** before
+   its name; A's own takes have none.
+3. The play icons, names, dates and stars of the dotted takes line up with the others; a long name still
+   ends with "…". Compact view: the same dots.
+4. Click project B (in another folder): the added folder is not in its recordings box, nor in the gear's
+   panel. Click A again: it is back.
+5. In Finder, A's folder holds **master-recordings-folders.txt** (a second or two after step 2), with the
+   folder's path in it.
+6. Gear: untick the folder: its takes go, the file's line starts with "hidden: ". Tick it: they are back.
+7. Gear: untick "This project" for A: only the folder's takes. Project B still shows its own takes.
+8. Gear: Remove the folder, tick "This project": the box is as before step 2, and the text file is gone.
+9. The recordings box's right-click menu shows the same list for the project, and its Add folder… adds to
+   this project only.
+10. A project with two versions saved in one folder: a folder added for one shows for the other too.
+11. While the preview reads a project ("Reading…"), the gear's panel says "Select a project to pick its
+    folders." under "Recordings from".
+12. Quit Bitwig, start it again: A's folder is still listed for A.
+
+## NOTHING UNDER THE LIST ON RECENT PROJECTS (0.2.0-dev.12; replaces dev.10's steps)
+
+1. Recent Projects, a project selected, preview showing. Gear: tick **Hide from recent projects view**. The
+   preview goes, and **nothing** is under the list: no name, no "by …", no "modified …", no path. The list
+   may use the room.
+2. Click other projects: still nothing under the list. Open one with a double-click or the Open button: as
+   always.
+3. My Projects: the preview as before (name with its magnifier, tempo and key, cards, arrangement, the date
+   and path in the bottom line). Back to Recent Projects: nothing under the list.
+4. Quick Start, then Recent Projects: as in 1. Quit Bitwig and start it again: as in 1 from the start.
+5. My Projects: gear, untick the box. Recent Projects: the preview is back, and the selected project's line
+   is the preview's (name with magnifier; no "by …" or path under the name).
+6. Two Bitwig windows, both on Recent Projects: turn the tick box from My Projects in one. The other window
+   follows.
+
+## RECORDINGS SHOW AND PLAY AT ONCE (0.2.0-dev.13)
+
+WAV and AIFF recordings now use the mod's own waveform strip and player. Nothing is loaded into Bitwig.
+
+1. Select a project whose newest recording is a WAV or AIFF. Its waveform shows in the strip under the
+   list straight away (a thin line for a moment, then the bars), with its length at the right.
+2. Click a very large recording from the other folder (a WAV of an hour or more). Its waveform shows at
+   once. Bitwig does not stall, and the audio engine does not blip.
+3. Click several recordings one after another, quickly. Each shows at once.
+4. Click a recording's play arrow. It plays within a moment. The played part turns a darker blue (orange
+   in dev.13) and a white line moves along. The time at the right counts up ("1:05 / 58:10").
+5. Click in the middle of the waveform. It plays from there.
+6. Click the stop icon (in the row, or left of the waveform). It stops at once.
+7. Play an AIFF recording. It plays.
+8. Let a short recording play to its end. The icons go back to play arrows.
+9. While one plays, select another project. The sound stops.
+10. The sound comes out of the Mac's sound output (System Settings > Sound), not through Bitwig's mixer.
+    Say if it comes out of the wrong place, or not at all.
+11. A FLAC or MP3 recording: click it. It still uses Bitwig's own strip (it may take a few seconds to load
+    if it is large). A FLAC or MP3 over 64 MB is no longer loaded until you click it.
+12. Compact view: the play arrows in the short list play and stop as before.
+
+## THE WAVEFORM BLUE, AS BITWIG'S (0.2.0-dev.14)
+
+1. Select a project with a WAV or AIFF recording. The strip under the list is black with a filled blue
+   waveform, as Bitwig's own strip was.
+2. Play it. A white line moves along; the part already played is a darker blue.
+3. Stop it. The whole waveform is the bright blue again.
+
+## THE HELP (0.2.0-dev.16)
+
+1. Click the gear. At the bottom of its panel there is a **Help** line.
+2. Click it. The panel gives way to a help pop-out with five tabs: Recordings, Notes, Tasks, Project, Views.
+   All of it is inside the window.
+3. Click each tab. Its words show; the pop-out keeps its size. No line is cut at its right end.
+4. Read the Recordings tab against what the box does. Say what is wrong, missing or too long.
+5. Click outside: it closes. Open it again: it is on the tab you last looked at.
+
+## A NEW INSTALL STARTS FITTED AND COMPACT (0.2.0-dev.15)
+
+Only seen with no views kept yet. To see it: quit Bitwig, and in
+`~/Library/Application Support/BML/mods/project-preview/settings.properties` take out the four lines that
+start with `cards.` and `band.` (keep a copy). Start Bitwig.
+1. The boxes are fitted to what is in them, the arrangement is the compact strip.
+2. Pick other views in the gear's panel, quit and start Bitwig: your views are kept.
+
+## SHORTER BOXES, THE BOTTOM LINES LEVEL, A SMALL RECORD BUTTON (0.2.0-dev.21)
+
+Views in the gear's panel: Boxes = Expanded.
+
+1. The three boxes are a little shorter than before (264 px, were 300): about one recording's row less.
+   The recordings box shows four takes, none cut in half; a fifth scrolls.
+2. A project that is not open, with tasks: "N OF M DONE" (tasks box) and "Open this project to record it"
+   (recordings box) stand on the same line, and both a little nearer the boxes' bottom edge than before.
+3. The open project: the Record button is only as wide as its dot and the word Record, in the middle under
+   the strip, as far under the strip as before.
+4. Click Record: the button is across the box while it records ("Recording  0:05  (click to stop)", red dot).
+   Click it: recording stops, the small centred Record button is back, the new take is in the list.
+5. Views = Fit: with one, two, three takes the box is as tall as they need; with four or more, as Expanded.
+   Views = Compact: as before.
+6. The notes box and the tasks box end level with the recordings box; nothing is cut at their bottoms.
+
+## DRAGGING THE VOLUME, AND THE SPEAKER'S COLOUR (0.2.0-dev.20)
+
+1. Press in the orange volume bar and move the mouse up and down with the button held: the orange line
+   follows the mouse, and a playing take gets louder and quieter as it moves. Let go: it stays there.
+2. Drag past the top or the bottom of the bar, or sideways off it, button still held: the line stops at the
+   top or the bottom and still follows the mouse's height. Nothing else on the page reacts.
+3. Drag slowly past about four fifths up: the line catches there for a moment (the take as it is).
+4. A plain click in the bar still sets it, as in dev.19. A right-click on the bar opens no volume change.
+5. THE SPEAKER: click it. It turns grey, and stays grey. Click a take's name: the take shows and does not
+   play. Click the speaker again: it is light again, and a name click plays. (dev.18 and dev.19: the clicks
+   were taken, the log says so, but the colour may not have changed.)
+6. After a session with drags: `python3 tests/run.py logs`, no "[project-preview]" fault lines.
+
+## THE STRIP AS BITWIG'S (0.2.0-dev.18; the volume bar 0.2.0-dev.19)
+
+For a WAV or AIFF take (the mod's own strip). Compare with Bitwig's strip in the Browser.
+
+1. Click a take's name: one black plate across the box's width. On it, from the left: the orange volume bar,
+   the waveform in Bitwig's blue, and at the right a play arrow over a speaker. No play icon outside the
+   plate at the left, and no time at the right.
+2. THE VOLUME BAR (dev.19; dev.18's moved with the sound, which was wrong): it is there at once, playing or
+   not, dim orange with an orange line on top, about four fifths of the way up as a new install starts. It
+   stays still: it does not move with the sound, and is the same for every take.
+3. Play a take and click low in the bar: the line goes to the click and the take is quieter at once. Click at
+   the very bottom: silence. Click near the top: louder than the take is. Click about four fifths up: it
+   settles where it started (the take as it is). Quit Bitwig and start it again: the bar is where it was left.
+4. The speaker is lit as a new install starts: the click on the name played the take. While it plays: the
+   play arrow is a stop square, a white line moves through the waveform and the part played is dimmer.
+5. Click the speaker: it goes grey. Click another take's name: it shows and does not play. Click the speaker
+   again: lit, and a name click plays again. Quit Bitwig, start it again: the speaker is as it was left.
+6. Click in the waveform: it plays from there, speaker lit or not. The play arrows in the rows work as before.
+7. Nothing is cut off at the plate's edges, and the two icons sit inside the plate.
+8. A FLAC or MP3 take still shows Bitwig's own strip, with Bitwig's own speaker and volume (its own settings).
+9. Gear > Help > Recordings: a line about the speaker and one about the volume.
+
+## TWO RIGHT-CLICK MENUS GONE (0.2.0-dev.17)
+
+The gear's panel now does what these two menus did, so they are taken out. Older steps in this file that
+right-click a fold arrow, or the recordings box for its folders, no longer apply: use the gear's panel.
+
+1. Right-click each fold arrow (the boxes' at the top right, the arrangement's at its row's right end): no
+   "View" menu. A click still folds and unfolds, to the view picked in the gear's panel.
+2. Right-click the MASTER RECORDINGS box on its label or on empty room: no "Recordings from" menu.
+3. Right-click a take: only **Rename…** and **Delete** (no folder items under them).
+4. Gear > Recordings from: showing, hiding, adding and removing folders all still work there.
+5. Hide every source in the gear's panel: the box says "All hidden: see the gear's panel.".
+6. The other menus are as before: a notes line (Make Bullet, Make Task), a task (Pin Task), and Copy / Paste
+   Notes, Tasks and Artwork on the notes, the tasks and the project's line.
+7. Gear > Help > Views: the arrows' line no longer speaks of right-clicking.
+
+## THE ARRANGEMENT'S WHOLE ROW HIDDEN (0.2.0-dev.13)
+
+1. Gear icon > set the arrangement view to Hidden (or right-click its fold arrow > Hide the view, then
+   fold it). The whole row goes: the ARRANGER / LAUNCHER tabs, the "232 bars · 7:18 · saved in" text and
+   the arrow.
+2. Gear icon > set it back to Expanded (or Compact). The row and the view come back.
+3. Compact and Fit are as before: the row stays.
+
+## THE GEAR AND ITS SETTINGS PANEL (0.2.0-dev.9)
+
+The tick box "Hide from recent projects view" is no longer in the bottom line: it is in the gear's panel.
+Where the sections below say "tick the box", open the gear and tick it there.
+
+1. At the preview's top right, left of the fold arrow, there is a gear. Click it: a panel opens under it,
+   inside the window, with: BOXES (Expanded, Compact, Fit, Hidden), ARRANGEMENT (the same four), tick boxes
+   "Title only" and "Hide from recent projects view", and "Recordings from" (This project, each added folder
+   with Remove, Add folder…).
+2. The view in use in each row is the underlined one. Click another: the preview behind changes at once, the
+   panel stays open, and the underline moves. Try all four in both rows.
+3. Tick "Title only": only the project's line is left (the gear and the arrow stay). Untick: the boxes' view
+   from before is back.
+4. Tick "Hide from recent projects view", click outside the panel (it closes), go to Recent Projects: plain
+   Bitwig, no preview, no gear. My Projects: the gear is there; untick it; Recent Projects has the preview again.
+5. "This project" unticked: the takes list empties (or shows only the added folders' takes) within a second.
+   Tick it again.
+6. "Add folder…": the panel closes and Bitwig's folder dialog opens. Pick a folder with audio files: its takes
+   show as a group. Open the gear: the folder is listed, ticked. Untick it: its group goes. "Remove": it leaves
+   the list (its files are untouched).
+7. Open the panel, then click a project in the list: the panel closes, the click works as usual.
+8. Open the panel, press Esc: it closes.
+9. The fold arrows still work as before (click, right-click menus), and the recordings box's right-click menu.
+10. A second Bitwig window's Dashboard: its gear works on its own preview.
+11. Bitwig's log has no error lines from `[project-preview]`.
+
+## NO PREVIEW ON RECENT PROJECTS (0.2.0-dev.8; replaces dev.6's "hide a project")
+
+1. Dashboard, My Projects (or Project Browser): click a project. At the right end of the preview's bottom line
+   (the line with "modified …" and the path) there is a tick box, **Hide from recent projects view**, unticked.
+2. Recent Projects, box unticked: the preview shows there as before.
+3. My Projects: tick the box. Nothing changes on this page (the box is ticked).
+4. Recent Projects: no preview at all, and (since 0.2.0-dev.12) nothing under the list: no frame, no artwork,
+   no cards, no arrangement, no fold arrows, no tick box, and no info line of Bitwig's either.
+5. My Projects, My Templates, Project Browser: the preview shows as before, the tick box ticked. Click a
+   project: name, tempo and key, cards, arrangement, the date and path in the bottom line.
+6. Back and forth between Recent Projects and My Projects a few times: each page as in 4 and 5, nothing left
+   over from the other (no "by …" line in the preview, no preview parts on Recent Projects).
+7. Quick Start, then Recent Projects: as in 4.
+8. Quit Bitwig and start it again (the Dashboard opens on Recent Projects): as in 4 from the start.
+9. My Projects: untick the box. Recent Projects: the preview is back.
+10. A project that dev.7's tick box had taken out of the Recent list is in the list again.
+11. While a take plays in the preview on My Projects (box ticked), go to Recent Projects: it stops.
+
+## EMPTY CARDS, SHORTER (0.2.0-dev.8)
+
+1. Compact view, a project with no notes, no tasks and no recordings: the three cards end just under the
+   tasks card's + line (about 83 px tall, 100 before). No gap under the + line.
+2. Click from one such project to another: the cards keep that height (no jump). The very first one after
+   Bitwig starts may settle once.
+3. A project with several tasks or several lines of notes: the compact view is as tall as before (100 px).
+4. Add a first task to an empty project in the compact view, remove it again: the cards follow, no flicker
+   that goes on.
+5. "Fit what's in them" on an empty project: as short as in 1. With notes or tasks: as tall as they need.
+6. Expanded view: as before; with no tasks there is no empty line under the + line's box.
+
+## NO FADE IN THE LISTS (0.2.0-dev.8)
+
+1. A project with more tasks than fit, and more recordings than fit (compact view and expanded view): the
+   last task and the last take in sight are as bright as the others. No dark shading over the list's bottom
+   edge, or its top edge once scrolled down.
+2. The lists still scroll (wheel, the thin bar), and their rows still take clicks.
+
+## TITLE ONLY (0.2.0-dev.8)
+
+1. Right-click the fold arrow at the preview's top right: the menu reads Expanded view, Compact view, Hide the
+   boxes, Fit what's in them, **Title only**.
+2. Pick Title only: just the project's line is left in the frame: artwork, name, tempo and key, stars, the
+   arrow. No boxes, no arrangement or launcher, no bottom line. The list above gets the room.
+3. Click other projects: the line follows. Stars can still be set; the artwork can still be changed.
+4. Click the arrow: the expanded view. Click it again: Title only again. The menu shows the dot on the view
+   in use.
+5. Quit Bitwig and start it again: still Title only.
+6. A take playing as Title only is picked: it stops.
+7. The arrangement's own fold arrow has no "Title only" in its menu (three views, as before).
+
+## TASKS IN THE COMPACT VIEW (0.2.0-dev.7)
+
+1. Compact view, a project with tasks: the tasks box has no "x of y done" line at its bottom; the tasks have
+   its room. Expanded view, and Fit: the line is back.
+
+## MORE RECORDING FOLDERS (0.2.0-dev.7)
+
+1. Right-click the MASTER RECORDINGS box (on its label, or on empty room; on a take the same items come
+   under Rename… and Delete): heading **Recordings from**, **This project** with a dot, and **Add folder…**.
+2. Add folder…: Bitwig's folder dialog. Pick a folder with a few audio files. Its files join the list under a
+   small heading with the folder's name; the project's own takes are under **This project**.
+3. Click another project: the added folder's files are there too (the folders are the same for every project).
+4. Play a take from the added folder; star it; rename it; all as for the project's own. (Its star is kept in
+   the mod's settings: no file is written into the added folder.)
+5. Right-click, click the folder's name: its dot goes and its takes leave the list. Click it again: back.
+6. Right-click, click **This project**: the project's own takes leave; only the folder's stay. Again: back.
+7. Add a second folder: three groups, in the order This project, first folder, second folder.
+8. Hide everything: the box says "All hidden: right-click to show.".
+9. Under **Take a folder off this list**, click a folder: it leaves the menu and the list. Its files are
+   still on the disk.
+10. Quit Bitwig and start it again: the folders, and which are shown, are as they were left.
+11. With no folder added and This project shown, the box looks as it did before (no headings).
+12. The compact view and Fit work with the groups (the list scrolls).
+13. A folder with more than 200 audio files: its heading says "newest 200 of N".
+
+## THE VOLUME BAR DRAGS; PASTE WITH PROJECT BROWSER (0.2.0-dev.22)
+
+**The volume bar**
+
+1. Play a take. Press on the orange bar and move left and right without letting go: the bar follows the
+   mouse and the take gets quieter and louder as it moves.
+2. Let go: the bar stays. A single click still jumps the bar to that place.
+3. Drag past the bar's left end: silent, the speaker goes grey. Past its right end: full.
+4. Quit Bitwig and start it again: the bar is where it was left.
+
+**Copy and paste with Project Browser** (needs Project Browser 0.1.0-dev.30 or later)
+
+5. In Project Browser, right-click a project: Copy Notes, Tasks and Artwork. Click another project, then
+   right-click its notes here: **Paste Notes, Tasks and Artwork from “the first one”**. Click: its notes and
+   tasks are added, its artwork too if this one had none.
+6. Right-click the notes here: Copy. In Project Browser, right-click another project: Paste … from this
+   one's name. Click: the row is selected and the pasted notes and tasks show here within a second.
+7. Copy and paste between two projects all within this mod: as before.
+8. Type in the notes, then at once click the same project again in the list: what was typed stays.
+
+## THE ARRANGEMENT'S ARROW ON "FIT" (0.2.0-dev.23)
+
+1. Gear: Arrangement = Fit. Click a project with ten or more tracks that have clips: the arrangement is at
+   its full height (Fit can't be taller), and its arrow points down.
+2. Click the arrow: the arrangement goes to the short strip, the arrow points right. Click again: back to
+   the full height. (Before: nothing moved.) The gear still shows Fit.
+3. Click a project with few tracks (under ten): Fit is shorter than full. The arrow points right; a click
+   unfolds to the full height, another click fits it again, as before.
+4. Gear: Arrangement = Compact, then Expanded, then Hidden: each as before; the arrow folds and unfolds on
+   Compact as before.
+5. The boxes' arrow (top right) is unchanged.
+
+## THE RECORDER'S FOLDER, A PROJECT'S OWN (0.2.0-dev.24)
+
+1. Click a project, open the gear's panel: under "Recordings from" there is "Record to", showing
+   "Bitwig's folder (master-recordings)" and a "Choose folder…" button.
+2. Choose folder…: Bitwig's folder dialog opens on the project's folder. Pick a folder (make a new one if
+   you like). Open the gear again: "Record to" shows that folder's name, and a "Bitwig's folder" button.
+3. Open that project, record a take (Bitwig's round record button, or Record in the box), stop.
+   The take's file is in the folder you picked, named as always (project name, date, time). It is NOT in
+   the project's master-recordings folder.
+4. Bitwig's "finished" notice: its show-in-Browser link shows the take where it is.
+5. Back on the Dashboard: the take is in the Master Recordings box, with the orange dot (another folder).
+   It plays, its waveform shows.
+6. Gear: "Bitwig's folder". Record again: the take goes to the project's master-recordings folder, as before.
+7. Another project: its "Record to" is its own (Bitwig's folder until you pick one).
+8. Pick a folder on a drive, unplug the drive, record: the take goes to Bitwig's own folder (the log says why).
+9. The file "master-recordings-folders.txt" in the project's folder has a line "record to: " and the folder.
+   Delete the line by hand with Bitwig closed: Bitwig's folder again.
+10. Help (gear, Recordings tab) mentions Record to.
+
+## RECORD TO AS TICK BOXES (0.2.0-dev.25)
+
+1. Gear, under "Record to": a tick box "This project (Bitwig's own folder)", then one for each folder of
+   "Recordings from", then "Choose folder…". Exactly one box is ticked. Nothing is cut off at the right.
+2. Tick a folder: the tick moves to it. Record a take in that project: it lands in that folder.
+3. Tick "This project": takes go to the project's master-recordings again.
+4. Click the ticked folder: the tick goes back to "This project".
+5. Choose folder…: the folder picked is ticked, and it is now also in "Recordings from" (shown).
+6. Remove the ticked folder from "Recordings from": it stays under "Record to", ticked, until another is ticked.
+
+## MASTER / USER TABS IN THE RECORDINGS BOX (0.2.0-dev.26)
+
+1. A project with only its own master-recordings: the header reads "MASTER RECORDINGS", as before.
+2. A project with another folder (in "Recordings from", or ticked under "Record to"): the header is two
+   tabs, MASTER RECORDINGS and USER. The one in sight is bright, the other grey (brighter under the mouse).
+3. MASTER RECORDINGS lists only the project's own master-recordings takes. USER lists only the other
+   folders' takes, under each folder's name.
+4. The box opens on USER when the project records to another folder, on MASTER RECORDINGS otherwise.
+5. Click each tab: the list changes; play, star, rename and delete work in both.
+6. The magnifier opens the folder of the tab in sight.
+7. The two names sit level with NOTES and TASKS. (Not measured: say if they sit high or low.)
+
+## THE SETTINGS PANEL STAYS IN SIGHT (0.2.0-dev.27)
+
+1. Fold the preview to Title only (the gear near the window's bottom). Click the gear: the panel opens
+   ABOVE the gear, all of it in the window.
+2. In it, pick Expanded: the preview grows, and the panel moves to under the gear's new place (it may blink once).
+3. Pick Title only / Hidden / Compact / Fit in turn: each time the panel ends beside the gear, all in sight.
+4. Help, opened with the gear at the bottom: all in sight too.
+5. With the preview expanded, the panel opens under the gear as before.
+
+## HIDE RECORDING DATES (0.2.0-dev.28)
+
+1. Gear: a tick box "Hide recording dates" above "Recordings from". Tick it: within half a second each
+   take's date and time are gone; its length and star stay on the second line, the rows as tall as before.
+2. Untick: the dates are back. The setting holds for every project and after a restart.
+
+## TABS UNDERLINED, "CUSTOM", A MAGNIFIER PER FOLDER (0.2.0-dev.29)
+
+1. With another folder: the header's tabs read MASTER RECORDINGS and CUSTOM; the one in sight has the orange
+   line under it, as ARRANGER / LAUNCHER in the arrangement view. No magnifier in the header.
+2. Each folder's heading in the list ("This project", "bounces various") has a magnifier: it opens that folder.
+3. A project with no other folder: "MASTER RECORDINGS" and its magnifier in the header, as before.
+4. The orange line is whole (not cut at the bottom) and doesn't touch the first heading. (Not measured.)
+
+## TALLER CARDS, SMALL RECORD BUTTON, "+" ICONS, REMOVE (0.2.0-dev.30)
+
+1. The three boxes are 18 px taller. Under a folder's heading four takes show whole: the fourth's date line and star too.
+2. The Record button is about 104 px wide, in the middle of the box; not across it.
+3. Gear: "Add folder…" and "Choose folder…" are each a "+" icon; each opens the folder dialog as before.
+4. Tick a folder under "Record to": it is in "Recordings from" and ticked there (shown).
+5. "Remove" beside the folder you record to: it leaves both lists, and "This project" is ticked under Record to.
+
+## NOTES/TASKS HEADING (dev.31), THE STRIP STAYS PUT (dev.32)
+
+1. Gear's panel: the first heading reads "Notes/Tasks" (was "Boxes").
+2. A project with a custom folder and no master recordings: click MASTER RECORDINGS and CUSTOM in turn.
+   The waveform strip and the Record button don't move.
+
+## NO FOLDER LINE, MAGNIFIERS IN THE GEAR (0.2.0-dev.33)
+
+1. Both tabs: the list starts with a take; no "bounces various · newest…" line. Four whole takes show.
+2. Gear, "Recordings from": a magnifier right after "This project" and after each folder's name. Each opens its folder.
+3. A folder's row still has its tick box and "Remove" at the right.
+4. The boxes are as tall as before dev.30 (264 px).
+
+## A TAKE PLAYS ON THROUGH A SIZE CHANGE (0.2.0-dev.34)
+
+1. Play a WAV take. Click the boxes' fold arrow, or pick Expanded / Compact / Fit in the gear: it plays on.
+   In the expanded box the strip shows it, its line moving; its icon is "stop".
+2. Change the arrangement's view while it plays: it plays on.
+3. Pick Hidden or Title only: it stops (as before).
+4. Click another project, or leave the Dashboard: it stops (as before).
+5. An MP3 take (Bitwig's own player) still stops on a size change: known.
+
+## THE TABS' NAMES AS NOTES AND TASKS (0.2.0-dev.35)
+
+1. MASTER RECORDINGS and CUSTOM are the same size as NOTES and TASKS and sit on the same line.
+2. The orange line under the tab in sight is whole.
+3. The arrangement's tabs (ARRANGER, LAUNCHER…) are unchanged.
+
+## THE GEAR AS A BUTTON (dev.36), THE TICK BOX'S WORDS (dev.37)
+
+1. The gear is a black icon on an orange square with a black edge, 24 px, as tall as Bitwig's square buttons.
+   It opens the panel as before. The project's name and the fold arrow beside it haven't moved oddly.
+2. The panel's tick box reads: Hide from "Recent Projects" view.
+
+## SHORTER FOOTER (dev.38), ORANGE WORDS IN THE RECORD BAR (dev.39)
+
+1. The "modified … path" line sits nearer the bottom border, with less room over it; the preview is about
+   14 px shorter. With the arrangement showing, the line is still clear of the bar numbers.
+2. A project that isn't the open one: "Open this project to record it" is orange, centred where Record would be.
+
+## THE GEAR PLAIN ORANGE, THE RECORD BAR AT ONCE (0.2.0-dev.40)
+
+1. The gear: a plain orange square, a thin black edge, the gear black in its middle. No stripes.
+2. Click projects one after another: "Open this project to record it" (or Record, on the open project) is
+   there at once, not after seconds of "…".
+
+## THE FOOTER'S MAGNIFIER (0.2.0-dev.41)
+
+1. The magnifier at the end of the path sits level with the path's text (2 px higher than in dev.39). It
+   still opens the folder, and none of it is cut off.
+
+## THE CODE REVIEW'S FIXES (0.2.0-dev.42)
+
+1. Play a take (WAV), then click another project within a second, or close the Dashboard: within about a
+   second nothing plays on. Play a take and change the view's size (fold arrow): it still plays on.
+2. With two tabs, pick Custom, then change the view's size: still on Custom, and the takes are there at
+   once (no "…").
+3. In the gear's panel add a custom folder with no takes in it, or change Record to: the takes card's
+   header follows within seconds (one tab or two, the right one bright).
+4. A project with long notes: click it, click another, click back. The notes start at their top.
+5. Open the gear's panel and close it (click away, Escape): the Dashboard is as before; open it again a few
+   times, resize the window with it open: it stays by the gear.
+6. Record on the open project from the Dashboard's bar, with Record to on the project's own folder and on
+   a picked folder: the take lands where it says, and the click is as quick as before.
+7. Tick a task, edit a task, change tasks.txt in a text editor: each shows within a few seconds.
+8. Click a take's play icon several times fast: plays and stops each time, the icons follow, nothing flickers.
+9. Hover a recordings tab and move the mouse straight out of the window: the tab isn't left bright.
+10. Copy Notes here, then Copy Notes from the same project in Project Browser (once it is updated), paste
+    here: the newer copy is pasted.
+11. Gear's panel with "Title only": no view is marked in either row.
+12. Help: the text fills the panel's width, no line cut off at the right.
+13. Bitwig's log: no line starting "project-preview" with an exception after all of the above.

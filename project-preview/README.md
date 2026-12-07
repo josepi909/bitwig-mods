@@ -7,9 +7,29 @@ delete and record.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. Tested on macOS and Windows. Reports from Linux are very welcome.
+**Mods → Add Mod…**. 0.2.0 is tested on macOS. It still needs testing on Windows and Linux (earlier
+versions ran on Windows): reports are very welcome.
 
-![The preview at the bottom of the Dashboard: the project's artwork, name, tempo, key and rating; its notes and tasks; its master recordings, with a take being recorded at the top, starred takes, the preview strip and the Record button counting; and the arrangement band with its three tabs](images/dashboard.png)
+**Its companion:** [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme)
+adds a Finder for all your projects to the Dashboard, with their versions, stars and colours. Click a
+project there and this preview shows it. Project Preview works without it; the Browser needs Project
+Preview. See
+[Working with Project Browser](#working-with-project-browser).
+
+![Bitwig's Dashboard with the preview at the bottom: the project's artwork, name, tempo, key and rating; its notes and tasks; its recordings with the strip under them; and the arrangement band with its three tabs. Above it, Project Browser's list](images/dashboard.png)
+
+## Contents
+
+- [Using it while you work on a track](#using-it-while-you-work-on-a-track)
+- [On the Dashboard](#on-the-dashboard)
+- [How much of it shows](#how-much-of-it-shows)
+- [Recordings in other folders](#recordings-in-other-folders)
+- [Working with Project Browser](#working-with-project-browser)
+- [Files it keeps beside your projects](#files-it-keeps-beside-your-projects)
+- [Needs](#needs)
+- [Projects from older Bitwig versions](#projects-from-older-bitwig-versions)
+- [Known limits](#known-limits)
+- [When something goes wrong](#when-something-goes-wrong)
 
 ## Using it while you work on a track
 
@@ -26,7 +46,8 @@ tasks and artwork over to it in two right-clicks.
 ## On the Dashboard
 
 In Recent Projects, My Projects and My Templates (not Quick Start), the page opens on the top project of
-the list, and clicking another shows it:
+the list, and clicking another shows it. The same goes for the list of
+[Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme), if you use it.
 
 - **The project's line**: its artwork, its name, its tempo and key as Bitwig's transport shows them, and
   its rating.
@@ -60,13 +81,13 @@ the list, and clicking another shows it:
 
 - **MASTER RECORDINGS**: the takes Bitwig's master recorder made for this project (its folder's
   `master-recordings`), newest first, with each take's name, date and length. Any audio file you drop into
-  that folder (WAV, AIFF, FLAC, MP3, OGG, Opus, M4A or AAC) shows there too. The magnifier beside the
-  card's label opens the folder in the Finder (Explorer on Windows).
-  - Click a take's play icon to play it, again to stop. With a project open, takes play in Bitwig's own preview
-    strip under the list (click the waveform to play from there). Click a take's name to load it into the
-    strip without playing it, to see its waveform first.
-  - The player keeps working while a project is loading in Bitwig, so you can listen to the takes while
-    you wait. A take clicked before the strip is ready plays as soon as it is.
+  that folder (WAV, AIFF, FLAC, MP3, OGG, Opus, M4A or AAC) shows there too.
+  - **Play**: click a take's play arrow to play it, again to stop. Click a take's name to see its
+    waveform in the strip under the list; click in the waveform to play from there.
+  - **The strip**: the speaker at its right, while lit, makes a click on a take's name play it too. The
+    orange bar at its left is the volume: click or drag in it.
+  - WAV and AIFF takes play at once, with or without a project open, and while a project is loading. They
+    play through the computer's sound output, not through Bitwig's mixer.
   - Click a take's **star** to mark it as a favourite, again to unmark it. Stars stay with the takes (in
     a `favourites.txt` in `master-recordings`) and follow a take through Rename….
   - **Right-click a take → Rename…** to rename it. The date the recorder adds stays on the file, and so
@@ -78,12 +99,16 @@ the list, and clicking another shows it:
   - **Right-click a take → Delete** moves its file to the Trash (the Recycle Bin on Windows), so you can
     put it back from there. On a drive with no Trash (a network drive, a USB stick), macOS says it
     couldn't, and Windows asks before deleting it for good.
-  - **Record**, across the bottom, runs the master recorder of the project open in the window (and starts
+  - **Record**, at the bottom, runs the master recorder of the project open in the window (and starts
     the transport if it's stopped). It's there when the project you clicked is the open one, or another
-    version saved in its folder. The take being recorded shows at the top of the list, and plays once
-    it's stopped. While it records, the takes offer no Rename… or Delete.
+    version saved in its folder; otherwise the box says **Open this project to record it**. The take
+    being recorded shows at the top of the list, and plays once it's stopped. While it records, the takes
+    offer no Rename… or Delete.
 
-    ![MASTER RECORDINGS while recording: the new take at the top, starred takes, Bitwig's preview strip, and the Record button counting](images/master-recordings.png)
+    ![MASTER RECORDINGS: four takes, three of them starred, the waveform of one in the strip with the volume bar at its left and the play and speaker buttons at its right](images/master-recordings.png)
+
+  - To use a take in a track: in Bitwig, the folder icon beside the record button shows the takes in the
+    Browser. Drag one onto a track, the Launcher or a Sampler.
 
 - **The arrangement band**, across the page: one thin lane per track with clips in the arranger, in the
   tracks' colours, with bar numbers, the cue markers, and the length in bars and minutes.
@@ -108,8 +133,86 @@ the list, and clicking another shows it:
 
     ![The Launcher (Mix) tab: a column per track, a row per scene with clips, scene numbers and names at the left](images/launcher-mix-band.png)
 
-  The tab you pick stays picked until Bitwig quits. A project with clips in only the arranger or only the
-  launcher shows that one.
+  The tab you pick is remembered. A project with clips in only the arranger or only the launcher shows
+  that one.
+
+## How much of it shows
+
+The **gear**, the orange square beside the fold arrows at the right of the preview, opens a small settings panel. It sets how
+tall the preview is, in two rows: **Notes/Tasks** (the notes, the tasks and the recordings) and
+**Arrangement** (the band under them).
+
+| View | What you get |
+|---|---|
+| **Expanded** | Full size. |
+| **Compact** | A short strip. |
+| **Fit** | As tall as what's in it. |
+| **Hidden** | Gone, until you bring it back in the gear's panel. |
+
+- **Title only** shows just the project's line.
+- **Hide from "Recent Projects" view** shows no preview on the Recent Projects page; the other pages keep it.
+- **The arrows at the right** fold and unfold the boxes and the arrangement. What "folded" means is the
+  view picked in the gear's panel.
+- **Hide recording dates** shows the takes' names without their dates.
+- **Help** opens a pop-out that explains each part of the preview, a tab for each.
+
+![The gear's panel: the views for Notes/Tasks and Arrangement, the three tick boxes, Recordings from, Record to and Help](images/gear-panel.png)
+
+![The Help pop-out, on its Recordings tab](images/help.png)
+
+Some of the views, from most to least:
+
+**Notes/Tasks on Compact, Arrangement on Expanded**: the boxes as a short strip.
+
+![The notes, tasks and recordings as a short strip above the full arrangement](images/compact-view.png)
+
+**Notes/Tasks on Hidden, Arrangement on Expanded**: the project's line and the arrangement.
+
+![The project's line and the full arrangement, no boxes](images/view-arrangement-only.png)
+
+**Notes/Tasks on Hidden, Arrangement on Compact**: the arrangement as a thin band.
+
+![The project's line and the arrangement as a thin band](images/view-arrangement-compact.png)
+
+**Title only**: the most room for the list above.
+
+![Title only: just the project's artwork, name, tempo, key and stars](images/view-title-only.png)
+
+A new install starts with the boxes on Fit and the arrangement on Compact. What you pick is remembered.
+
+## Recordings in other folders
+
+The recordings box has two tabs: **MASTER RECORDINGS**, the project's own takes, and **CUSTOM**, takes from
+other folders. Both are set per project, in the gear's panel:
+
+- **Recordings from**: **Add folder…** adds a folder of audio files to this project's list, for
+  references, bounces or old mixes kept elsewhere. Tick or untick a folder to show or hide its takes, and
+  untick **This project** to hide the project's own. The magnifier beside each folder opens it on your
+  disk. An orange dot marks a take that comes from another folder.
+- **Record to**: where this project's new takes are saved. It starts on **This project (Bitwig's own
+  folder)**; **Choose folder…** picks another. Every version saved in the project's folder uses the same
+  choice.
+
+![The CUSTOM tab: takes from another folder, each with an orange dot](images/custom-tab.png)
+
+The list is kept in a small text file in the project's folder (see the table below), so it moves with the
+project.
+
+## Working with Project Browser
+
+[Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme) is a second
+mod from the same repository: a Finder for every project on your disks, as its own Dashboard entry. The
+two are made to be used together. Project Preview works alone; the Browser needs Project Preview.
+
+- **Click a project or a version in the Browser** and this preview shows it, as it does for Bitwig's own
+  lists.
+- **The Browser shows what you set here**: the stars, the artwork, and which projects have open tasks or
+  recordings. Change a star here and the Browser's row follows.
+- **Copy here, paste there**: **Copy Notes, Tasks and Artwork** in one mod can be pasted in the other.
+- **Same files**: both read the same small text files beside your projects. Neither changes a
+  `.bwproject`.
+
+![Project Browser's page: its filters at the left, its list of projects, and Project Preview at the bottom showing the selected one](https://raw.githubusercontent.com/josepi909/bitwig-mods/main/project-browser/images/browser.png)
 
 ## Files it keeps beside your projects
 
@@ -123,17 +226,20 @@ backs up with the project:
 | `<project>.rating.txt` | the project's rating, 1 to 5 | when you rate it; removed when you clear it |
 | `<project>.artwork.png` / `.jpg` | the project's artwork | when you choose or drop one |
 | `master-recordings/favourites.txt` | the starred takes' file names, one a line | when you star a take; removed when none is starred |
+| `master-recordings-folders.txt` | the project's other recordings folders, which are hidden, and its Record to folder | when you add a folder or pick a Record to folder; removed when there's nothing to keep |
 
 `<project>` is the `.bwproject` file's name. Notes and tasks open in any text editor (a task list
 changed there shows in Bitwig at once; notes, the next time the project is clicked). The mod saves them as
 UTF-8, and reads ones another editor saved as UTF-16 or in an older encoding. **Rename…** renames
-the take's file in `master-recordings`; **Delete** moves it to the Trash.
+the take's file; **Delete** moves it to the Trash. The mod writes nothing into a folder you added under
+Recordings from: stars on those takes are kept in the mod's own settings.
 
 ## Needs
 
 - Bitwig Studio 6.1 to 6.1.4, 6.1.7 or 6.1.10: the 6.1 versions Patchbay supports. Tested in Bitwig
   6.1.7 and 6.1.10; prepared without starting Bitwig on 6.1.
 - Patchbay with BML 0.36. No frameworks are needed.
+- [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme) is optional.
 
 ## Projects from older Bitwig versions
 
@@ -154,15 +260,18 @@ from any version.
 - Tracks without a colour of their own draw grey in the band.
 - Projects using Bitwig's encrypted content aren't read.
 - A take's length shows for WAV and AIFF files only.
-- With no project open in Bitwig, takes play without the preview strip, and only WAV and AIFF files play.
+- Takes that aren't WAV or AIFF (MP3, FLAC…) play only while a project is open in Bitwig.
+- WAV and AIFF takes play through the computer's sound output, so they don't pass through Bitwig's mixer
+  or your monitoring chain.
 - Notes over 1 MB don't show. If you type in the card anyway, the old file is kept beside the new one as
   `<project>.notes (kept <date and time>).txt`, so nothing is lost.
 
 ## When something goes wrong
 
 The mod writes what it does and any error to Bitwig's log (on macOS
-`~/Library/Logs/Bitwig/BitwigStudio.log`), on lines with `Project preview:`. Please include those lines,
-your operating system and your Bitwig version when you report a problem.
+`~/Library/Logs/Bitwig/BitwigStudio.log`), on lines with `Project preview:`. Please
+[open an issue](https://github.com/josepi909/bitwig-mods/issues) with those lines, your operating system
+and your Bitwig version.
 
 To stop using it, turn it off in Patchbay. The files above stay beside your projects; delete them if you
 don't want them.

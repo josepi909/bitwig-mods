@@ -39,9 +39,15 @@ final class Recordings {
       final long modified;                   // ... changes both
       final boolean favourite;               // starred: its file name is in the folder's favourites.txt
       final boolean written;                 // finished: a WAV is not the take Bitwig is still writing (written())
+      final boolean own;                     // in the project's own master-recordings folder (false: in one of
+                                             // the other folders, see Sources)
+      final Sound sound;                     // a WAV or AIFF the mod reads itself: shown and played by the card's
+                                             // own light strip (null: another kind, Bitwig's player has it)
 
       Take(File file, String name, String when, double seconds, long size, long modified, boolean favourite,
-            boolean written) {
+            boolean written, boolean own, Sound sound) {
+         this.own = own;
+         this.sound = sound;
          this.file = file;
          this.name = name;
          this.when = when;
@@ -99,20 +105,37 @@ final class Recordings {
       return dot <= 0 ? name : name.substring(0, dot);
    }
 
+   /** The most takes listed from one of the other folders (its newest): a folder of thousands stays quick. */
+   static final int MOST = 200;
+
    /**
-    * Every take in the project's master-recordings folder (each audio file Bitwig opens, see AUDIO), newest
-    * first. The recorder names takes after the project's folder name, and every version saved in the folder
-    * shares them, so all of the folder's takes are the project's.
+    * Every take the card lists for the project (each audio file Bitwig opens, see AUDIO): those in its own
+    * master-recordings folder, newest first (the recorder names takes after the project's folder name, and
+    * every version saved in the folder shares them, so all of the folder's takes are the project's); then,
+    * a folder after another, those of each other folder shown (see Sources), newest first, MOST at the most.
     */
    static List<Take> all(File project) {
       List<Take> takes = new ArrayList<>();
       try {
-         File folder = new File(project.getParentFile(), "master-recordings");
+         File mine = Sources.own(project).getAbsoluteFile();
+         for (File folder : Sources.of(project)) {
+            takes.addAll(in(folder, folder.equals(mine)));
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("finding master recordings", t);
+      }
+      return takes;
+   }
+
+   /** One folder's takes, newest first. */
+   private static List<Take> in(File folder, boolean own) {
+      List<Take> takes = new ArrayList<>();
+      try {
          File[] files = folder.listFiles();
          if (files == null) {
             return takes;
          }
-         java.util.Set<String> stars = new java.util.HashSet<>(favourites(folder));
+         java.util.Set<String> stars = own ? new java.util.HashSet<>(favourites(folder)) : null;
          java.util.Set<String> wavs = new java.util.HashSet<>();      // the WAV takes' names, without extension
          for (File f : files) {
             String n = f.getName();
@@ -153,15 +176,68 @@ final class Recordings {
             keyed.add(new Object[] {key, f, name.isEmpty() ? stem : name, when});
          }
          keyed.sort(Comparator.comparing((Object[] k) -> (String) k[0]).reversed());
+         if (!own && keyed.size() > MOST) {
+            keyed = keyed.subList(0, MOST);                            // its newest
+         }
          for (Object[] k : keyed) {
             File f = (File) k[1];
             boolean written = !WAV.contains(extension(f.getName())) || written(f);   // the take being recorded:
                                                                        // not yet (a dropped file: as it is)
-            takes.add(new Take(f, (String) k[2], (String) k[3], written ? seconds(f) : Double.NaN, f.length(),
-                  f.lastModified(), stars.contains(f.getName()), written));
+            Sound sound = written && LENGTH_READ.contains(extension(f.getName())) ? Sound.of(f) : null;
+            double seconds = !written ? Double.NaN : sound != null ? sound.seconds() : seconds(f);
+            takes.add(new Take(f, (String) k[2], (String) k[3], seconds, f.length(),
+                  f.lastModified(), own ? stars.contains(f.getName()) : Sources.starred(f), written, own, sound));
          }
       } catch (Throwable t) {
-         ProjectPreview.once("finding master recordings", t);
+         ProjectPreview.once("finding a folder's master recordings", t);
+      }
+      return takes;
+   }
+
+   /**
+    * How many takes the project's master-recordings folder holds, as all() would list them, from the
+    * folder's names alone (no file is read; a folder among them named like a take would be counted). Off
+    * the UI thread.
+    */
+   static int count(File project) {
+      int takes = 0;
+      try {
+         File mine = Sources.own(project).getAbsoluteFile();
+         for (File folder : Sources.of(project)) {
+            int held = count(folder.list());
+            takes += folder.equals(mine) ? held : Math.min(MOST, held);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("counting master recordings", t);
+      }
+      return takes;
+   }
+
+   /** How many of a folder's names are takes. */
+   private static int count(String[] names) {
+      int takes = 0;
+      try {
+         if (names == null) {
+            return 0;
+         }
+         java.util.Set<String> wavs = new java.util.HashSet<>();      // the WAV takes' names, without extension
+         for (String n : names) {
+            if (!n.startsWith(".") && WAV.contains(extension(n))) {
+               wavs.add(stem(n).toLowerCase(Locale.ROOT));
+            }
+         }
+         for (String n : names) {
+            String extension = extension(n);
+            if (n.startsWith(".") || !AUDIO.contains(extension)) {
+               continue;
+            }
+            if (!WAV.contains(extension) && wavs.contains(stem(n).toLowerCase(Locale.ROOT))) {
+               continue;                                               // the recorder's copy beside a WAV take
+            }
+            takes++;
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("counting master recordings", t);
       }
       return takes;
    }
@@ -196,7 +272,11 @@ final class Recordings {
     * which goes when nothing is left in it. Written whole to a passing file first, then moved over the old
     * one, so a half-written list is never read. For the files thread.
     */
-   static void star(File take, boolean on) throws java.io.IOException {
+   static void star(File take, boolean on, boolean own) throws java.io.IOException {
+      if (!own) {
+         Sources.star(take, on);                                       // another folder's take: in the mod's settings
+         return;
+      }
       File folder = take.getParentFile();
       List<String> names = favourites(folder);
       names.remove(take.getName());
@@ -207,7 +287,11 @@ final class Recordings {
    }
 
    /** A take was renamed: its star, if it had one, goes with it. For the files thread. */
-   static void renamed(File old, File target) throws java.io.IOException {
+   static void renamed(File old, File target, boolean own) throws java.io.IOException {
+      if (!own) {
+         Sources.renamed(old, target);
+         return;
+      }
       File folder = old.getParentFile();
       List<String> names = favourites(folder);
       int at = names.indexOf(old.getName());
@@ -323,8 +407,37 @@ final class Recordings {
     * Bitwig can't open it before then: its preview player puts up "Error loading files … could not read
     * metadata: Invalid root chunk id RREC" (dev.22: the take being recorded was clicked to play). Read
     * off the UI thread, with the takes (all()).
+    *
+    * 0.2.0-dev.42: a file found finished isn't opened again while its size and time stay as they were
+    * (WRITTEN). Until then every WAV of every folder listed was opened every two seconds, for as long as the
+    * card was in sight. Only "finished" is kept: a take still being written is read again each time, so it
+    * is seen finished as soon as it is, whatever its size and time do then.
     */
    static boolean written(File file) {
+      String path = file.getPath();
+      long size = file.length();
+      long modified = file.lastModified();
+      long[] known = WRITTEN.get(path);
+      if (known != null && known[0] == size && known[1] == modified) {
+         return true;                                                  // found finished, and not changed since
+      }
+      boolean finished = finished(file);
+      if (finished) {
+         if (WRITTEN.size() > 5000) {
+            WRITTEN.clear();                                           // a bound: never more than a few thousand
+         }
+         WRITTEN.put(path, new long[] {size, modified});               // its size and time from before the read:
+      } else {                                                         // changed during it, it is read again
+         WRITTEN.remove(path);
+      }
+      return finished;
+   }
+
+   /** Each WAV found finished, by path, with the size and time it had then (see written). */
+   private static final Map<String, long[]> WRITTEN = new ConcurrentHashMap<>();
+
+   /** Whether the file starts as a finished WAV does (its first twelve bytes are read). */
+   private static boolean finished(File file) {
       byte[] head = new byte[12];
       try (java.io.InputStream in = new java.io.FileInputStream(file)) {
          int got = 0;

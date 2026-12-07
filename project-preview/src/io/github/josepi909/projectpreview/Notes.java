@@ -70,7 +70,7 @@ final class Notes {
 
    static {
       try {
-         Runtime.getRuntime().addShutdownHook(new Thread(Notes::flush, "Project preview notes at exit"));
+         Runtime.getRuntime().addShutdownHook(new Thread(Notes::flushAtExit, "Project preview notes at exit"));
       } catch (Throwable t) {
          ProjectPreview.once("notes at exit", t);
       }
@@ -88,6 +88,14 @@ final class Notes {
    /** The project's note, "" for none; what is waiting to be written, if anything is. */
    static String read(File project) {
       return readFile(fileFor(project));
+   }
+
+   /** The project's note that is waiting to be written, or null when none is (no disk is read). */
+   static String waiting(File project) {
+      synchronized (PENDING) {
+         Pending pending = PENDING.get(fileFor(project));
+         return pending == null ? null : pending.text;
+      }
    }
 
    /** A text file beside a project (its note, its tasks), "" for none; what is waiting to be written, if anything is. */
@@ -182,6 +190,38 @@ final class Notes {
             entry.getValue().save.cancel(false);
             entry.setValue(new Pending(entry.getValue().text, WRITER.submit(() -> saveNow(file))));
          }
+      }
+   }
+
+   private static final long EXIT_WAIT_MS = 4000;      // the most Bitwig's quitting waits for the last notes
+
+   /**
+    * As Bitwig quits: every note that is waiting is written, on a thread of its own, and the quitting waits
+    * for it EXIT_WAIT_MS at the most (0.2.0-dev.42). Until then it wrote on the quitting's own thread and
+    * waited for as long as the write took: with a note waiting for a disk that had gone (a drive unplugged,
+    * a network folder), Bitwig never finished quitting. A write takes a few milliseconds.
+    */
+   private static void flushAtExit() {
+      try {
+         Thread writer = new Thread(() -> {
+            try {
+               flush();
+            } catch (Throwable t) {
+               // quitting: nothing more to do, and the log may be gone
+            }
+         }, "Project preview notes at exit (writing)");
+         writer.setDaemon(true);                                       // never keeps Bitwig from quitting
+         writer.start();
+         writer.join(EXIT_WAIT_MS);
+      } catch (Throwable t) {
+         // interrupted, or no thread to be had: Bitwig quits
+      }
+   }
+
+   /** Whether a text is waiting to be written to that file (no disk is read). */
+   static boolean waitingFile(File file) {
+      synchronized (PENDING) {
+         return PENDING.containsKey(file);
       }
    }
 

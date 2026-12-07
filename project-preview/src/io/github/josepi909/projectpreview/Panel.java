@@ -50,22 +50,45 @@ import java.util.function.Supplier;
 final class Panel {
    private static final long WIDTH = 300;       // the band's preferred width (it takes the page's)
    private static final long LEFT_WIDTH = 520;    // Bitwig's info line and the tiles and notes under it
-   private static final long TAKES_WIDTH = 240;   // the MASTER RECORDINGS card (and its record bar), at the right:
+   private static final long TAKES_WIDTH = 232;   // the MASTER RECORDINGS card (and its record bar), at the right
+                                                  // (240 until 0.2.0-dev.2: 8 px given to the right margin):
                                                   // fixed, as wide as a take's row needs (its date, a 5-figure
                                                   // length, the star, the scroll bar); wider, it only had a gap in
                                                   // each row (dev.13). A longer name is cut with an ellipsis, and
                                                   // Bitwig's label shows it whole on hover (duY.jHi: z3I(kIh()))
    private static final long FOOTER_HEIGHT = 18;  // the footer's line: the date, path and magnifier centred in it
-   private static final long CARDS_HEIGHT = 300;  // the notes and tasks, and the takes card beside them (tops in
+   private static final long CARDS_HEIGHT = 264;  // dev.33: 264 again (282 in dev.30 to dev.32, for a heading now gone;
+                                                  // 300 until 0.2.0-dev.21: "a little smaller", one take fewer):
+                                                  // the notes and tasks, and the takes card beside them (tops in
                                                   // line, under the info line): fixed, so the page doesn't jump
-   private static final String ICON_HOVER = "Hover Icon button (brighter)";
+   private static final long STRIP_HEIGHT = 100;  // ... folded to a short strip (see Fold): each card's label and
+                                                  // its first lines (the notes' first three, two tasks and the
+                                                  // add row, the newest take), the height marked in the request
+                                                  // (about 92 px): the most the compact view is
+   private static final long LEAST_HEIGHT = 70;   // ... and the least a folded row of cards is: a card's label,
+                                                  // a line and its edges (0.2.0-dev.8: cards with less in them
+                                                  // than the strip's height are only as tall as the fullest)
+   /** The page's sections, as its hooks tell them (see ProjectPreviewHooks.section). */
+   static final int RECENT = 0;                   // Recent Projects
+   static final int NO_LIST = -1;                 // Quick Start and the like: no file list
+   static final int ANY_LIST = -2;                // not told: a list, as far as the preview goes
+   static final String ICON_HOVER = "Hover Icon button (brighter)";
+   private static final String ARROW_FOLDED = "fold_arrow_right.svg";   // Bitwig's chevron, as its browser tree's
+   private static final String ARROW_OPEN = "fold_arrow_down.svg";      // and Project Browser's fold arrows
    private static final long STAR_SIZE = 19;   // each of the project's stars, under the tempo and key: the icon's
                                                // own size (favorite_on.svg is 19 x 19; at 14 until dev.18 its
                                                // edges were cut off)
    static final int UNDER_LABEL = 6;            // under the NOTES and TASKS labels: their first lines in line with
                                                 // the first take's (the takes card's header row is taller)
    private static final int FRAME_PAD = 10;     // inside the border
-   private static final int FRAME_MARGIN = 6;   // outside it, at the page's right
+   private static final int FRAME_UNDER = 4;    // ... at its bottom, under the footer's line (10 until dev.38)
+   private static final int FOOTER_OVER = 8;    // over the footer's line
+   private static final int FRAME_MARGIN = 32;  // outside it, at the page's right: as wide as the room left of it
+                                                // (the Dashboard's entries start 32 px in), and where Project
+                                                // Browser's rows end (6 until 0.2.0-dev.2: "fixing padding in
+                                                // project preview on the right", "a few pixels from each box":
+                                                // 8 from the takes card, 9 each from the notes and the tasks,
+                                                // which share what is left of the row)
    private static final long TILE_GAP = 8;
    private static final long SHARED_WIDTH = 248;  // the notes card and the tasks card, left of the takes: each at
                                                   // least this wide, and they share the rest of the row equally
@@ -88,7 +111,33 @@ final class Panel {
    private final dnI tasksSpot = dnI.meo();     // the tasks, beside the notes
    private final dnI side = dnI.meo();          // the MASTER RECORDINGS card, at their right, full height
    private final dnI band = dnI.meo();          // the arrangement band under the page's info line
+   private final dnI foldSpot = dnI.meo();      // the fold arrow, at the panel's top right (see Fold)
+   private dve cardsRow;                        // the three cards' row: hidden while they are folded away
+   private Share notesShare;                    // their shares of it: as tall as the fold has them
+   private Share tasksShare;
+   private Share takesShare;
+   private Boolean arrowFolded;                 // how the arrow shown points (null: none made yet)
+   private File takesFor;                       // the project the takes' card is up for (null: none)
+   private TakesCard takesCard;                 // ... the card itself (null: none up)
+   private boolean takesCompact;                // ... whether that card is the compact one (see compactTakes)
+   private TasksCard tasksCard;                 // the tasks card that is up (null: none): its done count hides in
+                                                // the compact view
+   private int takesCount;                      // how many takes the project has, as last found
+   private long notesNeed;                      // the height each card needs to show all it holds (logical px;
+   private long tasksNeed;                      // 0: not known), as the cards tell it: for the fold's "fit"
+   private static long emptyNotesNeed;          // ... as cards with nothing in them last told it (0: not yet): a
+   private static long emptyTasksNeed;          // project without notes or tasks starts at its height, no jump
+   private dve info;                            // Bitwig's info line, in the preview's head
+   private boolean listShown = true;            // the page shows a file list (not Quick Start or the like)
+   private dve underHead;                       // in it, all that is under the project's line: the cards, the
+                                                // band, the footer (hidden by the cards' fold "Title only")
+   private int section = ANY_LIST;              // the section the page has open
+   private boolean plain;                       // the preview is off this section: Recent Projects, when the
+                                                // footer's tick box says so (see Plain)
    private Band shownBand;                      // the band shown: its colours, once found, go to the next
+   private String bandNote;                     // ... and the note it was given (see band)
+   private boolean bandFills;                   // 0.2.0-dev.23: the band shown is as tall fitted as unfolded
+   private static boolean bandPinched;          // ... and its arrow took it to the strip (see bandFoldClicked)
    /** The band's view last picked with its tabs: the launcher (true) or the arrangement; kept while Bitwig runs. */
    private static boolean launcherPicked;
    /** Which launcher view was last picked: Launcher (Mix), as Bitwig's Mix layout (true), or Launcher (Arrange), as its Arrange layout. */
@@ -98,6 +147,8 @@ final class Panel {
    private volatile int clicks;                 // counts the clicks (on the UI thread): a read for an older one is let be
    private int shownClick;                      // the click last shown, or answered with a message
    private File picked;                         // what the list last selected (the same project selected again?)
+   private File listed;                         // what the list has selected, also while the preview is off the
+   private String listedName;                   // section (picked is then null), and the name it shows for it
    private File cardsFor;                       // the project the notes and tasks cards are up for (null: none)
    private Carry.Pair carry;                    // ... their Copy and Paste (null: none), for the right-click
                                                 // anywhere on the project's line and in the notes and tasks
@@ -113,13 +164,16 @@ final class Panel {
     * (so the page doesn't jump), the MASTER RECORDINGS card at its right as tall, and the arrangement band
     * across the area under them.
     */
-   dve area(dve info) {
+   dve area(dve info, int open) {
+      this.info = info;
+      dnI infoSpot = dnI.meo();                                        // Bitwig's info line, in the head (put in
+                                                                       // as the last step, see the end)
       dWb head = dWb.IwV(0);                                           // a row: the artwork, Bitwig's info line
       head.HL(art);
       head.Hnt(ART_GAP);
       dWb centred = dWb.UNj(0);                                        // a column as tall as the artwork: the
       centred.JJY();                                                   // info line in its middle
-      centred.HL(new Slot(info, LEFT_WIDTH - ART_SIZE - ART_GAP, -1));
+      centred.HL(new Slot(infoSpot, LEFT_WIDTH - ART_SIZE - ART_GAP, -1));
       centred.JJY();
       head.HL(new Slot(centred, LEFT_WIDTH - ART_SIZE - ART_GAP, ART_SIZE, true));   // taller if the info needs it
       head.JJY();
@@ -129,18 +183,46 @@ final class Panel {
                                                                        // and tasks share sized alike (least, wanted,
                                                                        // greatest, weight), so Bitwig's layout gives
                                                                        // them the same width; the takes' is fixed
-      row.cfM(new Share(facts, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, CARDS_HEIGHT, menu), 1.0f);
-      row.cfM(new Share(tasksSpot, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, CARDS_HEIGHT, menu), 1.0f);
-      row.cfM(new Share(side, TAKES_WIDTH, TAKES_WIDTH, TAKES_WIDTH, CARDS_HEIGHT), 1.0f);
+      long tall = foldedHeight();                                      // as the fold was left (see Fold)
+      notesShare = new Share(facts, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, tall, menu);
+      tasksShare = new Share(tasksSpot, SHARED_WIDTH, SHARED_WIDTH, Long.MAX_VALUE, tall, menu);
+      takesShare = new Share(side, TAKES_WIDTH, TAKES_WIDTH, TAKES_WIDTH, tall);
+      row.cfM(notesShare, 1.0f);
+      row.cfM(tasksShare, 1.0f);
+      row.cfM(takesShare, 1.0f);
+      cardsRow = row;
+      dWb top = dWb.IwV(0);                                            // a row: the project's line, taking the
+      top.cfM(new MenuArea(head, menu), 1.0f);                         // width (right-clicked: Copy and Paste), and
+      try {                                                            // the gear and its settings panel (see
+         dnI gearSpot = dnI.meo();                                     // Gear), left of the fold arrow, at the top
+         gearSpot.E3(0.0f);
+         gearSpot.cfM(new Gear(this));
+         top.HL(gearSpot);
+         top.Hnt(8);
+      } catch (Throwable t) {
+         ProjectPreview.once("the settings gear", t);
+      }
+      foldSpot.E3(0.0f);                                               // the fold arrow at its right, at the top
+      top.HL(foldSpot);                                                // (outside the line's menu: it has its own)
       dWb inside = dWb.UNj(0);                                         // a column: the head, the cards, the band
-      inside.HL(new MenuArea(head, menu));                             // the project's line, right-clicked
-      inside.Hnt(10);
-      inside.HL(row);
-      inside.HL(band);
-      inside.HL(dnF.cfM(footer, 0, 0, 16, 0));                         // well clear of the band's bar numbers (6 until dev.16)
-      Frame frame = new Frame(dnF.cfM(inside, FRAME_PAD, FRAME_PAD, FRAME_PAD, FRAME_PAD));
+      inside.HL(top);
+      dWb under = dWb.UNj(0);                                          // a column: all that is under the project's
+      under.Hnt(10);                                                   // line (out of sight in "Title only")
+      under.HL(row);
+      under.HL(band);
+      // dev.38 ("this footer is taking too much space. move the modified text down, then, everything else to
+      // save space"): 8 px over the line (16 in dev.16 to dev.37, 6 before), and 4 under it to the border
+      // (the frame's 10): 14 px saved, the line nearer the bottom edge.
+      under.HL(dnF.cfM(footer, 0, 0, FOOTER_OVER, 0));
+      inside.HL(under);
+      underHead = under;
+      Frame frame = new Frame(dnF.cfM(inside, FRAME_PAD, FRAME_PAD, FRAME_PAD, FRAME_UNDER));
       frame.owner = this;                                              // the page's widgets hold the panel
       area = dnF.cfM(frame, 0, FRAME_MARGIN, 0, 10);
+      section = open;
+      plain = open == RECENT && Plain.on();
+      place();
+      refold();                                                        // the arrow, and the cards as they were left
       try {
          if (!info.uev()) {                                            // the page opens on Quick Start or the like
             shown(false);
@@ -148,7 +230,75 @@ final class Panel {
       } catch (Throwable t) {
          ProjectPreview.once("the Dashboard's first section", t);
       }
+      // 0.2.0-dev.42: Bitwig's info line goes into the preview only now, as the last step. Had anything above
+      // thrown after it was put in (as up to dev.41, at the top), the hook's fallback would have handed
+      // Bitwig's own column a widget that already had a parent (ProjectPreviewHooks.dashboardColumn).
+      infoSpot.cfM(info);
       return area;
+   }
+
+   /**
+    * The area in sight or not: only on a section with a file list, and not with the preview kept off the
+    * section. Kept off, nothing at all is under the list (0.2.0-dev.12: "this is still visible and should be
+    * hidden from recent", of Bitwig's own info line, which dev.8 to dev.11 left where Bitwig's page has it):
+    * the info line stays in the hidden preview's head.
+    */
+   private void place() {
+      try {
+         if (area != null) {
+            area.t_(listShown && !plain);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("showing or hiding the preview's area", t);
+      }
+   }
+
+   /** Whether the preview is off the section the page has open (only Bitwig's list shows). */
+   boolean plain() {
+      return plain;
+   }
+
+   /**
+    * The page opens a section (RECENT, another list's number, NO_LIST): the preview goes with every list, but
+    * for Recent Projects while the footer's tick box keeps it off (see Plain). Going off, the project shown
+    * is let go as when the selection goes: nothing plays, a note being typed is written, the cards go.
+    */
+   void section(int index) {
+      section = index;
+      replain(true);
+      shown(index != NO_LIST);
+   }
+
+   /** The setting turned (the gear's tick box): the preview on or off the section the page has open. */
+   void replain() {
+      replain(false);
+   }
+
+   /**
+    * The section as it is, and the setting as it now is: the preview on or off it. Bitwig's info line is
+    * filled again (0.2.0-dev.10): it keeps the form of its last fill, the preview's or Bitwig's own (as it is
+    * filled while the preview is off, out of sight since dev.12), and coming on again the selected project's
+    * line would be in the wrong one. Coming on again
+    * by the setting, the list's selected project is shown; by a section opening, the list's selection is
+    * about to go, and the next one is shown as it comes.
+    */
+   private void replain(boolean bySection) {
+      try {
+         boolean now = section == RECENT && Plain.on();
+         if (now != plain && area != null) {
+            plain = now;
+            note(now ? "off Recent Projects: only Bitwig's list" : "the preview again");
+            place();
+            ProjectPreviewHooks.refill(this);
+            if (now) {
+               chosen(null, null);
+            } else if (!bySection && listed != null) {
+               chosen(listed, listedName);
+            }
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the preview on or off Recent Projects", t);
+      }
    }
 
    /**
@@ -156,9 +306,8 @@ final class Panel {
     * Start and the like): the preview, and the band, go only with a list. Hidden, nothing plays.
     */
    void shown(boolean list) {
-      if (area != null) {
-         area.t_(list);
-      }
+      listShown = list;
+      place();
       if (!list) {
          Player.stop();
       }
@@ -179,7 +328,15 @@ final class Panel {
          shownNote = info.arrangerReadable() ? "No clips in the launcher."
                : "Open this project and save it in Bitwig 6 to see its launcher.";
       }
-      Band drawn = new Band(file, info, shownNote, colours, launcher, launcher && verticalPicked, this::refreshBand);
+      bandNote = note;                                                 // for the band again, when its fold changes
+      boolean vertical = launcher && verticalPicked;
+      long full = Band.fullHeight(info, vertical);                     // unfolded: as before the fold
+      long fit = Band.fitHeight(info, launcher, vertical);
+      bandFills = fit >= full;                                         // fitted is as tall as unfolded (see bandFoldClicked)
+      long tall = !Fold.BAND.folded() || Fold.BAND.mode() == Fold.Mode.HIDE ? full
+            : Fold.BAND.mode() == Fold.Mode.STRIP || bandPinched ? Math.min(full, Band.STRIP)
+            : fit;
+      Band drawn = new Band(file, info, shownNote, colours, launcher, vertical, tall, this::refreshBand);
       dWb box = dWb.UNj(4);
       dWb top = dWb.IwV(16);                                           // a row: the tabs at the left, the extent at the right
       dWb tabs = dWb.IwV(14);
@@ -205,10 +362,20 @@ final class Panel {
             top.HL(small(text));
          }
       }
+      top.HL(new Middle(new FoldButton(tall < full, this::bandFoldClicked),   // the band's fold arrow, at the row's
+            Tab.HEIGHT));                                              // right end (see Fold); 0.2.0-dev.23: it
+                                                                       // points right when the band is shorter
+                                                                       // than unfolded (whether folded, before:
+                                                                       // right on a fitted band at its full height)
       box.HL(top);
       box.HL(drawn);
-      shownBand = drawn;
+      boolean away = Fold.BAND.folded(Fold.Mode.HIDE);                 // folded away: all of it goes, the tabs'
+      if (away) {                                                      // row, the bars and the fold arrow too
+         drawn.t_(false);                                              // (0.2.0-dev.13: "can we hide all of this
+      }                                                                // when hidden"; until then the row stayed).
+      shownBand = drawn;                                               // The gear's panel brings it back
       band.cfM(dnF.cfM(box, 0, 0, 14, 0));
+      band.t_(!away);
    }
 
    /** One of the band's tabs: the one shown, another to click, or another with no clips (not clickable). */
@@ -304,9 +471,22 @@ final class Panel {
     * takes a while. A click made since lets an older read be.
     */
    void select(File picked, String name) {
+      listed = picked;
+      listedName = name;
+      if (plain) {                                                     // the preview is off this section:
+         if (this.picked != null) {                                    // nothing is read or shown (and nothing
+            chosen(null, null);                                        // at all once the last project is let go)
+         }
+      } else {
+         chosen(picked, name);
+      }
+   }
+
+   private void chosen(File picked, String name) {
       boolean again = picked != null && picked.equals(this.picked) && cardsFor != null;
       this.picked = picked;
       Notes.soon();                                                    // the last project's note, written now
+      TakesCard.resizing(false);
       Player.stop();                                                   // the last project's preview
       int click = ++clicks;
       if (again) {                                                     // the list selected the project shown again
@@ -372,13 +552,15 @@ final class Panel {
       String notes = info == null ? "" : Notes.read(file);
       String tasks = info == null ? "" : Tasks.text(file);
       int rating = info == null ? -1 : Rating.read(file);
-      int[] colours = coloursOf(info);
+      int taken = info == null ? 0 : Recordings.count(file);           // how many takes it has: the fitted cards'
+      int[] colours = coloursOf(info);                                 // height is right from the first drawing
       ProjectPreview.ui(() -> {
          if (click != clicks) {
             return;
          }
          shownClick = click;
          showing = file;
+         takesCount = taken;
          show(file, title, info, notes, tasks, colours, rating);
       });
    }
@@ -407,12 +589,16 @@ final class Panel {
       reveal.Hnt(this::revealShown);
       reveal.tp2(ICON_HOVER);                                          // an icon button: no button background
       dWb name = dWb.IwV(4);                                           // a row: the name, the magnifier, each centred
-      name.HL(new Middle(title, Display.HEIGHT));                      // ... in the display's height
-      name.HL(new Middle(new Box(reveal, 16, 16), Display.HEIGHT));   // the whole icon (a smaller box cuts it off)
-      name.JJY();
+      dve glass = new Middle(new Box(reveal, 16, 16), Display.HEIGHT); // the whole icon (a smaller box cuts it off)
       dnI spot = dnI.meo();
       dWb block = dWb.UNj(3);                                          // a column: those, the tempo and key and the
                                                                        // stars under them
+      // 0.2.0-dev.42: everything that can be made before Bitwig's title is touched is made above; the title
+      // gets its new parent only here (a fault before this leaves it free for the hook's fallback, Bitwig's
+      // own box: ProjectPreviewHooks.infoTitle).
+      name.HL(new Middle(title, Display.HEIGHT));                      // ... in the display's height
+      name.HL(glass);
+      name.JJY();
       block.HL(name);
       block.HL(spot);
       displaySpot = spot;
@@ -434,7 +620,12 @@ final class Panel {
          row.Hnt(12);
          row.cfM(new Middle(new Fit(footerPath), FOOTER_HEIGHT), 1.0f); // as wide as the path, or as there is room
          row.Hnt(5);
-         row.HL(new Middle(footerReveal, FOOTER_HEIGHT));              // right after the path's end
+         // dev.41 ("magnifying glass needs better alignment": it sat about 2 px under the path's middle): at
+         // the row's top (1 px up from the middle of 18), with 1 px taken off under it (another px up).
+         dWb glass = dWb.UNj(0);
+         glass.HL(footerReveal);
+         glass.JJY();
+         row.HL(new Lift(new Middle(glass, FOOTER_HEIGHT), 1));          // right after the path's end
          row.JJY();                                                    // the rest of the width
          footer.cfM(row);
       } catch (Throwable t) {
@@ -442,6 +633,71 @@ final class Panel {
          footerPath = null;
          footerReveal = null;
          ProjectPreview.once("the footer", t);
+      }
+   }
+
+   /**
+    * "Hide from recent projects view" turned (the gear's panel; a tick box in the footer in dev.8): the
+    * preview kept off the Dashboard's Recent Projects, which is then Bitwig's own page, or on it again (see
+    * Plain; "it should remove all of it, leaving the standard page natural"). One setting for every project
+    * and window; turned back from any other list's preview.
+    */
+   void plainClicked() {
+      try {
+         boolean hide = !Plain.on();
+         Plain.set(hide);
+         note(hide ? "the preview kept off Recent Projects" : "the preview on Recent Projects again");
+         ProjectPreview.ui(() -> {                                     // not from inside the tick box's click
+            try {
+               ProjectPreviewHooks.eachPanel(Panel::replain);          // every window's page
+            } catch (Throwable t) {
+               ProjectPreview.once("the preview on or off Recent Projects", t);
+            }
+         });
+      } catch (Throwable t) {
+         ProjectPreview.once("the preview on or off Recent Projects", t);
+      }
+   }
+
+   /** The project the list has selected (null: none). */
+   File project() {
+      return picked;
+   }
+
+   /**
+    * The project the preview shows (null: none, or one still being read): the one the gear's recordings
+    * folders are for. Its list of folders was read with it, off the UI thread (Recordings.count).
+    */
+   File shownProject() {
+      return showing;
+   }
+
+   /**
+    * A view picked for the cards or the band in the gear's panel: the expanded one (null), or folded that way,
+    * as the fold arrows' menus do it.
+    */
+   void view(Fold fold, Fold.Mode mode) {
+      try {
+         if (mode == null || !fold.has(mode)) {
+            fold.folded(false);
+         } else {
+            fold.mode(mode);
+            fold.folded(true);
+         }
+         if (fold == Fold.BAND) {
+            bandPinched = false;                                       // a view picked: as it is named
+         }
+         note("the " + (fold == Fold.CARDS ? "cards" : "band") + " "
+               + (fold.folded() ? "folded (" + fold.mode().key + ")" : "unfolded") + ", picked in the settings panel");
+         TakesCard.resizing(true);                                     // dev.34: what plays, plays on (dev.42: armed
+                                                                       // here, by the view picked, not in refold)
+         if (fold == Fold.CARDS) {
+            refold();
+         } else {
+            rebandFolded();
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("picking a view in the settings panel", t);
       }
    }
 
@@ -603,6 +859,7 @@ final class Panel {
    private void message(String title, String text) {
       cardsFor = null;                                                 // the notes and tasks cards go
       carry = null;
+      noCards();
       band(null, null, title == null ? "Click a project to see its arrangement." : "", null);
       art.cfM(small(""));
       displays("", "", -1);
@@ -624,12 +881,43 @@ final class Panel {
             : "Open this project and save it in Bitwig 6 to see its arrangement.";
    }
 
+   /**
+    * Whether the note just read from the disk isn't the one the notes card holds, with nothing of the card's
+    * waiting to be written: then another program wrote the file (Project Browser's Paste Notes, Tasks and
+    * Artwork, a text editor) and the cards are made again from it (0.2.0-dev.22; until then the card kept its
+    * own text and wrote it over the file at the next keystroke). Typing since the read is a text waiting, so
+    * it is never lost to this. An empty read changes nothing (a file that couldn't be read reads as empty).
+    * The tasks card follows its file by itself (TasksCard.tick).
+    */
+   private boolean noteChangedOutside(File file, String notes) {
+      try {
+         Carry.Pair pair = carry;
+         if (pair == null || pair.notes == null || notes == null || notes.isBlank() || Notes.waiting(file) != null) {
+            return false;
+         }
+         String held = pair.notes.text();
+         boolean changed = held != null && !sameText(held, notes);
+         if (changed) {
+            note("the same project selected again, its note changed on the disk: read again");
+         }
+         return changed;
+      } catch (Throwable t) {
+         ProjectPreview.once("comparing the note with its file", t);
+         return false;
+      }
+   }
+
+   private static boolean sameText(String a, String b) {
+      return a.replace("\r\n", "\n").replace('\r', '\n').strip().equals(b.replace("\r\n", "\n").replace('\r', '\n').strip());
+   }
+
    /** The project as read (its track colours from its file): its notes and tasks were read with it (off the UI thread). */
    private void show(File file, String title, ProjectInfo info, String notes, String tasks, int[] colours, int rating) {
       band(file, info, bandNote(info), colours);
       if (info == null) {
          cardsFor = null;
          carry = null;
+         noCards();
          art.cfM(small(""));
          displays("", "", -1);
          facts.cfM(text("This project can't be read."));
@@ -640,8 +928,10 @@ final class Panel {
       artwork(file);
 
       displays(info.tempoDisplay(), info.keyName(), rating);           // under the name, as Bitwig's transport
-      if (!file.equals(cardsFor)) {                                    // the same project again: the notes and
-                                                                       // tasks cards it has are kept (typing goes on)
+      if (!file.equals(cardsFor) || noteChangedOutside(file, notes)) { // the same project again: the notes and
+                                                                       // tasks cards it has are kept (typing goes on),
+                                                                       // unless its note was written by another
+                                                                       // program meanwhile (0.2.0-dev.22)
          Carry.Pair pair = new Carry.Pair(() -> file);                 // Copy / Paste Notes, Tasks and Artwork,
          pair.artworkChanged = () -> {                                 // in both cards' menus
             if (file.equals(showing)) {
@@ -656,14 +946,246 @@ final class Panel {
          }, pair);
          disposedWhenReplaced(tasksCard);
          disposedWhenReplaced(notesCard);
+         boolean noNotes = notes == null || notes.isBlank();         // nothing in the card: its height is known
+         boolean noTasks = tasks == null || tasks.isBlank();         // from the last such card (0: none yet)
+         notesNeed = noNotes ? emptyNotesNeed : 0;                     // the new cards' heights for all they hold:
+         tasksNeed = noTasks ? emptyTasksNeed : 0;                     // told as they first draw (for the fold)
+         boolean[] first = {true, true};                               // each card's first telling
+         if (notesCard instanceof NotesEditor.Card card) {
+            card.need = px -> {
+               if (first[0]) {
+                  first[0] = false;
+                  if (noNotes && px > 0) {
+                     emptyNotesNeed = px;
+                  }
+               }
+               if (file.equals(cardsFor) && px != notesNeed) {
+                  notesNeed = px;
+                  fit();
+               }
+            };
+         }
+         this.tasksCard = null;
+         if (tasksCard instanceof TasksCard card) {
+            card.need = px -> {
+               if (first[1]) {
+                  first[1] = false;
+                  if (noTasks && px > 0) {
+                     emptyTasksNeed = px;
+                  }
+               }
+               if (file.equals(cardsFor) && px != tasksNeed) {
+                  tasksNeed = px;
+                  fit();
+               }
+            };
+            this.tasksCard = card;                                     // (refold, below, tells it the view)
+         }
          facts.cfM(notesCard);
          tasksSpot.cfM(tasksCard);
          cardsFor = file;
          carry = pair;
       }
-      dve takes = new TakesCard(file, TAKES_WIDTH, CARDS_HEIGHT);       // the folder's takes, at the right
-      disposedWhenReplaced(takes);
-      side.cfM(takes);
+      takesFor = file;
+      takes();                                                         // the folder's takes, at the right
+      refold();
+   }
+
+   // ------------------------------------------------------------------ the fold (see Fold)
+
+   /** No project's cards are up (a message, a project that can't be read): nothing to fit the fold to. */
+   private void noCards() {
+      takesFor = null;
+      takesCard = null;
+      takesCompact = false;
+      tasksCard = null;
+      takesCount = 0;
+      notesNeed = 0;
+      tasksNeed = 0;
+      refold();
+   }
+
+   /**
+    * Whether the takes' card is the compact one (its label and the takes with their play icons, scrolling:
+    * no preview strip in sight, no record bar; words only up to 0.2.0-dev.4, "short strip master recordings
+    * not working.. need work, scrollbar and play icon, but no player viewable"): while the cards are folded
+    * to the compact view, and while they are fitted and the project has
+    * no takes ("the fit whats in them on an empty card is taking too much space hide the record message, and
+    * save the space please": the card's preview strip and record bar, "Open this project to record it",
+    * kept the row at 156 px with nothing in it; without them it is as short as the strip. Unfold to record
+    * a first take).
+    */
+   private boolean compactTakes() {
+      return Fold.CARDS.folded(Fold.Mode.STRIP) || Fold.CARDS.folded(Fold.Mode.FIT) && takesCount == 0;
+   }
+
+   /**
+    * The takes' card for the project shown: the card itself, or its compact one (see compactTakes). A new
+    * one each time, the one before disposed as it is replaced (a take playing stops, as when another project
+    * is clicked). It tells when the number of takes changes: fitted, the cards follow, and the compact card
+    * and the card take each other's place as the first take comes or the last one goes (a turn of the UI
+    * thread later: not from inside the card being replaced).
+    */
+   private void takes() {
+      File file = takesFor;
+      if (file == null) {
+         return;
+      }
+      boolean compact = compactTakes();
+      takesCompact = compact;
+      takesCard = null;                                                // (foldedHeight asks which card is up)
+      long tall = compact ? foldedHeight()
+            : Fold.CARDS.folded(Fold.Mode.FIT) ? Math.min(CARDS_HEIGHT, TakesCard.need(takesCount)) : CARDS_HEIGHT;
+      TakesCard card = new TakesCard(file, TAKES_WIDTH, tall, compact);
+      card.counted = () -> ProjectPreview.ui(() -> {
+         if (card == takesCard) {
+            takesCount = card.count();
+            fit();
+         }
+      });
+      disposedWhenReplaced(card);
+      takesCard = card;
+      side.cfM(card);
+   }
+
+   /**
+    * The cards' height as the fold has it (logical px): unfolded, the full height; folded to a strip, the
+    * strip's; fitted, what the fullest card needs to show all it holds (the notes' lines, the tasks, up to
+    * four takes), between the strip's height and the full one. Folded away the row is hidden, at whatever
+    * height it had.
+    */
+   private long foldedHeight() {
+      try {
+         if (!Fold.CARDS.folded() || Fold.CARDS.mode() == Fold.Mode.HIDE
+               || Fold.CARDS.mode() == Fold.Mode.TITLE) {              // out of sight: at whatever height
+            return CARDS_HEIGHT;
+         }
+         boolean known = notesNeed > 0 && tasksNeed > 0;               // both cards have told their heights
+         long need = known ? Math.max(LEAST_HEIGHT, Math.max(notesNeed, tasksNeed))
+               : Math.max(STRIP_HEIGHT, Math.max(notesNeed, tasksNeed));
+         if (Fold.CARDS.mode() == Fold.Mode.STRIP) {                   // the compact view: the strip, or less when
+            if (takesCount > 0) {                                      // no card has that much in it ("empty card
+               need = Math.max(need, TakesCard.compactNeed(takesCount));   // view can be more compact with the +
+            }                                                          // on the lowest line")
+            return Math.min(STRIP_HEIGHT, need);
+         }
+         if (takesCard != null && !takesCompact) {                     // not for its compact card (no takes)
+            need = Math.max(need, TakesCard.need(takesCount));
+         }
+         return Math.min(CARDS_HEIGHT, need);
+      } catch (Throwable t) {
+         ProjectPreview.once("the fold's height", t);
+         return CARDS_HEIGHT;
+      }
+   }
+
+   /**
+    * A card needs another height, or has another number of takes: fitted, the cards follow; in the compact
+    * view too (as tall as the fullest card, up to the strip's height).
+    */
+   private void fit() {
+      if (Fold.CARDS.folded() && Fold.CARDS.mode() != Fold.Mode.HIDE && Fold.CARDS.mode() != Fold.Mode.TITLE) {
+         refold();
+      }
+   }
+
+   /**
+    * The fold as it now is, on the UI thread: the arrow (right while folded, down while open), the takes'
+    * card or its compact one, the three cards' height, and the row hidden while the cards are folded away.
+    */
+   private void refold() {
+      // 0.2.0-dev.42: no TakesCard.resizing(true) here any more. This also runs as a project is shown (show)
+      // and as a card tells its height (fit): each armed the "plays on" second of dev.34, and a take then
+      // played on after the Dashboard closed. It is armed where the user changes the view: foldClicked,
+      // bandFoldClicked and view.
+      try {
+         boolean folded = Fold.CARDS.folded();
+         Fold.Mode mode = Fold.CARDS.mode();
+         if (arrowFolded == null || arrowFolded != folded) {           // a new arrow only when it turns
+            foldSpot.cfM(new FoldButton(folded, () -> foldClicked(Fold.CARDS, this::refold)));
+            arrowFolded = folded;
+         }
+         if (cardsRow == null) {
+            return;                                                    // the panel isn't made yet
+         }
+         if (takesFor != null && (takesCard == null || compactTakes() != takesCompact)) {
+            takes();                                                   // the card for its compact one, or back
+         }
+         long tall = foldedHeight();
+         if (takesCard != null) {
+            takesCard.resize(tall);
+         }
+         if (tasksCard != null) {
+            tasksCard.compact(folded && mode == Fold.Mode.STRIP);      // no "x of y done" in the compact view
+         }
+         notesShare.height(tall);
+         tasksShare.height(tall);
+         takesShare.height(tall);
+         cardsRow.t_(!(folded && mode == Fold.Mode.HIDE));
+         if (underHead != null) {                                      // "Title only": the project's line alone
+            underHead.t_(!(folded && mode == Fold.Mode.TITLE));
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("folding the cards", t);
+      }
+   }
+
+   /** A fold's arrow clicked: folded, or open again; then the area as it now is. */
+   private void foldClicked(Fold fold, Runnable apply) {
+      try {
+         fold.folded(!fold.folded());
+         note("the " + (fold == Fold.CARDS ? "cards" : "band") + " "
+               + (fold.folded() ? "folded (" + fold.mode().key + ")" : "unfolded"));
+         TakesCard.resizing(true);                                     // dev.34: what plays, plays on (dev.42: here)
+         apply.run();
+      } catch (Throwable t) {
+         ProjectPreview.once("a fold arrow", t);
+      }
+   }
+
+   /**
+    * The band's fold arrow clicked (0.2.0-dev.23: "this arrow will go expand contract, when setting say compact,
+    * or expanded, but not when fit is selected"). Fitted, the band is as tall as what is in it, up to its
+    * unfolded height: a project with ten lanes or more fills that (36 px and 13 a lane, of 160), so folding
+    * and unfolding looked the same and the arrow seemed dead. When fitted is as tall as unfolded (bandFills),
+    * the arrow takes the band to the compact strip and back instead (bandPinched; not kept between runs, and
+    * the view picked stays "Fit"). Any other view: folded, or open again, as before.
+    */
+   private void bandFoldClicked() {
+      try {
+         Fold fold = Fold.BAND;
+         if (fold.mode() != Fold.Mode.FIT) {
+            bandPinched = false;
+            fold.folded(!fold.folded());
+         } else if (!fold.folded()) {
+            fold.folded(true);                                         // fitted; the strip if that looks the same
+            bandPinched = bandFills;
+         } else if (bandPinched) {
+            bandPinched = false;                                       // the strip: back to fitted
+         } else if (bandFills) {
+            bandPinched = true;                                        // fitted at the full height: the strip
+         } else {
+            fold.folded(false);
+         }
+         note("the band " + (fold.folded() ? "folded (" + fold.mode().key + (bandPinched ? ", to the strip" : "") + ")"
+               : "unfolded"));
+         TakesCard.resizing(true);                                     // dev.34: what plays, plays on (dev.42: here)
+         rebandFolded();
+      } catch (Throwable t) {
+         ProjectPreview.once("the band's fold arrow", t);
+      }
+   }
+
+   /** The band's fold changed: the band again, as it was given (its project, its note, the colours found so far). */
+   private void rebandFolded() {
+      try {
+         Band drawn = shownBand;
+         if (drawn != null) {
+            band(drawn.file, drawn.info, bandNote, drawn.trackColours);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("folding the band", t);
+      }
    }
 
    /**
@@ -743,7 +1265,6 @@ final class Panel {
       return text;
    }
 
-   /** Secondary text, as the Dashboard's info line shows the date. */
    /** A value's text in the dim colour (a task that is done). */
    static duY dimText(String s) {
       duY text = duY.MIO(s);
@@ -772,6 +1293,7 @@ final class Panel {
       return theme().BAa().Dah();
    }
 
+   /** Secondary text, as the Dashboard's info line shows the date. */
    static dut small(String s) {
       dut text = dut.UNj(s);
       text.Hnt((ejt) theme().BAa().Dah());
@@ -815,10 +1337,6 @@ final class Panel {
 
    // ------------------------------------------------------------------ painted parts
 
-   /**
-    * One widget in a box of fixed width and, given one, fixed height (below 0: the content's). The box
-    * states its own sizes, which a box otherwise takes from its content.
-    */
    /**
     * The tempo and key as Bitwig's transport shows them, in one display under the project's name: the tempo
     * ("127.00"), then the key (the root note large, the scale small after it: "E"
@@ -1096,7 +1614,7 @@ final class Panel {
       private final long least;
       private final long wanted;
       private final long greatest;                  // Long.MAX_VALUE: no limit
-      private final long height;
+      private long height;                          // as the fold has it (see height(long))
       private final Supplier<Carry.Pair> menu;      // the project's Copy and Paste (null: no menu)
 
       Share(dve content, long least, long wanted, long greatest, long height) {
@@ -1113,6 +1631,24 @@ final class Panel {
          FzB(IBe.MRY);                                                 // a column
          H_();
          HL(content);
+      }
+
+      /**
+       * Another height (the cards folded, unfolded or fitted): Bitwig lays the row out again. dve.iQ_ clears
+       * the sizes the widget keeps (its least, wanted and greatest, asked once and kept) and those of each
+       * widget it is in, and asks for a layout (read in its bytecode: what Bitwig's own widgets do when
+       * their content changes).
+       */
+      void height(long now) {
+         try {
+            if (now == height) {
+               return;
+            }
+            height = now;
+            iQ_();
+         } catch (Throwable t) {
+            ProjectPreview.once("a card's new height", t);
+         }
       }
 
       @Override
@@ -1150,6 +1686,47 @@ final class Panel {
       }
    }
 
+   /**
+    * The fold arrow, at the panel's top right: Bitwig's chevron as an icon button, right while the cards
+    * are folded and down while they are open (as its browser's tree, and Project Browser's rows). A click
+    * folds or unfolds; a right-click gives what folded means (its own menu: it sits outside the project
+    * line's, so that one's Copy and Paste aren't added under it).
+    */
+   static final class FoldButton extends dWb {
+      private static final long SIZE = 16;          // the whole icon (15 px), as the magnifier's box
+
+      /** No menu of its own since 0.2.0-dev.17: what folded means is picked in the gear's panel. */
+      FoldButton(boolean folded, Runnable click) {
+         super();
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         dAa arrow = dAa.mtS();
+         arrow.TMF(folded ? ARROW_FOLDED : ARROW_OPEN);
+         arrow.Hnt(click);
+         arrow.tp2(ICON_HOVER);                                        // an icon button: no button background
+         HL(arrow);
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(eLY(SIZE), eLY(SIZE));
+      }
+
+      @Override
+      public tfK iH_() {
+         return new tfK(eLY(SIZE), eLY(SIZE));
+      }
+
+      @Override
+      public tfK nj_() {
+         return new tfK(eLY(SIZE), eLY(SIZE));
+      }
+   }
+
+   /**
+    * One widget in a box of fixed width and, given one, fixed height (below 0: the content's). The box
+    * states its own sizes, which a box otherwise takes from its content.
+    */
    static final class Slot extends dWb {
       private final long fixedWidth;
       private final long fixedHeight;
@@ -1197,9 +1774,17 @@ final class Panel {
    }
 
    /**
-    * One widget at its own width, centred in a fixed height (the name and the magnifier, side by side, each
-    * centred in the display's height).
+    * One widget at its own width in the middle of a row (the Record button, no wider than its dot and its
+    * word need: 0.2.0-dev.21). Bitwig's own way to centre: room, the widget, room (as the info line's).
     */
+   static dve centred(dve content) {
+      dWb row = dWb.IwV(0);
+      row.JJY();
+      row.HL(content);
+      row.JJY();
+      return row;
+   }
+
    /**
     * A widget as wide as it wants to be and no wider (its greatest width is its wanted one), and narrower when
     * there isn't the room (its least is 0). Weighted in a row it takes the room up to its own width, and the
@@ -1235,6 +1820,50 @@ final class Panel {
       }
    }
 
+   /** A widget drawn that many px higher than where it is laid out (no layout change). */
+   static final class Lift extends dWb {
+      private final long up;
+
+      Lift(dve content, long up) {
+         super();
+         this.up = up;
+         FzB(IBe.MRY);
+         H_();
+         HL(content);
+      }
+
+      /** As the takes' StarBox lifts its star: the children painted with the drawing moved up. */
+      @Override
+      public void b_(SYo g) {
+         boolean moved = false;
+         try {
+            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
+            g.qoU();                                                   // save
+            moved = true;
+            g.FzB(0, -up * u);                                         // shift up
+         } catch (Throwable t) {
+            ProjectPreview.once("lifting a widget", t);
+         }
+         try {
+            super.b_(g);
+         } catch (Throwable t) {
+            ProjectPreview.once("a lifted widget's paint", t);
+         } finally {
+            if (moved) {
+               try {
+                  g.ucQ();                                             // restore
+               } catch (Throwable t) {
+                  ProjectPreview.once("lifting a widget (restore)", t);
+               }
+            }
+         }
+      }
+   }
+
+   /**
+    * One widget at its own width, centred in a fixed height (the name and the magnifier, side by side, each
+    * centred in the display's height).
+    */
    static final class Middle extends dWb {
       private final long tall;
 
@@ -1280,9 +1909,29 @@ final class Panel {
       private final boolean shown;
       private final boolean clickable;
       private boolean over;                          // the mouse is over it
+      private final boolean lined;                   // the accent line under the tab shown
+      private final long under;                      // ... that far under the baseline
+      /**
+       * In a card's header (0.2.0-dev.35, "fonts have gone wrong here somewhere. check and align again";
+       * measured in his picture: NOTES and TASKS 8 px capitals ending on row 30, the tabs 7 px ending on
+       * row 31): the font Panel.label uses (the application theme's label font; the widget's own theme gave a
+       * smaller one here) and the names at the top, where Bitwig's label draws them (no 2 px above).
+       */
+      private final boolean header;
 
       Tab(String name, boolean shown, Runnable click) {
+         this(name, shown, click, true, UNDER);
+      }
+
+      /**
+       * With lined false, the tab shown is bright only. The accent line that far under the names' baseline: 1
+       * in a row only 16 px tall (the takes' header).
+       */
+      Tab(String name, boolean shown, Runnable click, boolean lined, long under) {
          super();
+         this.lined = lined;
+         this.under = under;
+         this.header = under != UNDER;                                 // dev.35: a card's header, beside NOTES / TASKS
          this.name = name.toUpperCase(Locale.ROOT);
          this.shown = shown;
          this.clickable = click != null;
@@ -1299,9 +1948,10 @@ final class Panel {
 
       /** The label font at this widget's scale; null before it is on the page. */
       private Hpk font() {
-         efu label = jl_().Ai().tp2();                                  // the file-info pane's label font
-         return label == null ? null : kI_().cfM(label, this);
-      }
+         efu label = header ? theme().Ai().tp2() : jl_().Ai().tp2();    // the file-info pane's label font
+         bitwig.obf.dnf window = kI_();                                 // 0.2.0-dev.42: null until the tab is in a
+         return label == null || window == null ? null : window.cfM(label, this);   // window (the gear's panel
+      }                                                                // is measured before it is shown)
 
       private tfK size() {
          long width = eLY(8L * name.length()), height = eLY(HEIGHT);   // until the font can be asked
@@ -1309,7 +1959,7 @@ final class Panel {
             Hpk font = font();
             if (font != null) {
                width = (long) Math.ceil(font.cfM(name).IwV()) + eLY(1L);
-               height = Math.max(height, (long) Math.ceil(font.cfM().cfM()) + eLY(2L + UNDER + LINE + 1L));
+               height = Math.max(height, (long) Math.ceil(font.cfM().cfM()) + eLY(2L + under + LINE + 1L));
             }
          } catch (Throwable t) {
             ProjectPreview.once("a tab's size", t);
@@ -1343,13 +1993,13 @@ final class Panel {
                return;
             }
             iok bright = grey.cfM(new iok(0xFFFFFFFF), 0.6f);
-            double base = Math.round(font.cfM().cfM() + 2 * u);        // the baseline, under the ascent
+            double base = Math.round(font.cfM().cfM() + (header ? 0 : 2 * u));   // the baseline, under the ascent
             g.cfM(font);
             g.cfM(0, base, name, shown || clickable && over ? bright : grey);
-            if (shown) {
+            if (shown && lined) {
                eeY accent = jl_().BAa().cfM("Accent (default)");
                iok line = accent == null ? bright : accent.cfM(this);
-               xWe.cfM(g, u, 0, base + UNDER * u, Sxo(), LINE * u, line, line, 0);
+               xWe.cfM(g, u, 0, base + under * u, Sxo(), LINE * u, line, line, 0);
             }
          } catch (Throwable t) {
             ProjectPreview.once("a tab", t);
@@ -1382,6 +2032,20 @@ final class Panel {
             ProjectPreview.once("a tab's hover", t);
          }
       }
+
+      /**
+       * Off the screen (0.2.0-dev.42, as ArtworkSpot): no longer under the mouse. Bitwig sends no "left" to a
+       * widget taken away under the mouse, and a tab shown again later was still bright.
+       */
+      @Override
+      public void iB_() {                                              // protected in Bitwig; public in the compile jar
+         over = false;
+         try {
+            super.iB_();
+         } catch (Throwable t) {
+            ProjectPreview.once("a tab leaving the screen", t);
+         }
+      }
    }
 
    /**
@@ -1396,6 +2060,9 @@ final class Panel {
     */
    static final class Band extends dWb {
       private static final long HEIGHT = 160;        // the arrangement's and Launcher (Arrange)'s (was 124: 30% deeper)
+      static final long STRIP = 64;                  // folded to a short strip (see Fold): the names' and numbers'
+                                                     // rows and 36 px of canvas (nine lanes at their thinnest)
+      private static final long LANE = 13;           // a lane or launcher row at its fullest, with its gap (as painted)
       private static final long NAMES = 14;          // the cue names' row
       private static final long RULER = 14;          // the bar numbers' row
       private static final long SCENE = 12;          // a launcher row, wanted: as tall as its label
@@ -1414,7 +2081,7 @@ final class Panel {
 
       /** The colours as read from the project file, or null. */
       Band(File file, ProjectInfo info, String note, int[] colours, boolean launcher, boolean vertical,
-           java.util.function.Consumer<File> stale) {
+           long height, java.util.function.Consumer<File> stale) {
          super();
          this.file = file;
          this.stale = stale;
@@ -1423,7 +2090,7 @@ final class Panel {
          this.launcher = launcher;
          this.trackColours = colours;
          this.vertical = launcher && vertical;
-         this.height = this.vertical ? launcherHeight(info) : HEIGHT;
+         this.height = height;
          FzB(IBe.cfM);
          H_();
       }
@@ -1435,6 +2102,36 @@ final class Panel {
       private static long launcherHeight(ProjectInfo info) {
          int rows = info == null ? 0 : info.usedScenes().length;
          return Math.max(HEIGHT, Math.min(TALLEST, rows * SCENE + 8));
+      }
+
+      /** The band's height unfolded: HEIGHT, or Launcher (Mix)'s. */
+      static long fullHeight(ProjectInfo info, boolean vertical) {
+         return vertical ? launcherHeight(info) : HEIGHT;
+      }
+
+      /**
+       * The band's height fitted to what is in it (see Fold): the arrangement's lanes, or the launcher's rows,
+       * each at its fullest, with the names' and numbers' rows; Launcher (Mix), a row of SCENE for each scene
+       * with clips. At least STRIP (also with nothing to show: the note), at most the height unfolded.
+       */
+      static long fitHeight(ProjectInfo info, boolean launcher, boolean vertical) {
+         try {
+            long full = fullHeight(info, vertical);
+            if (info == null) {
+               return Math.min(full, STRIP);
+            }
+            long need;
+            if (vertical) {
+               need = info.usedScenes().length * SCENE + 8;
+            } else {
+               int rows = launcher ? info.launcher.size() : info.lanes.size();
+               need = NAMES + RULER + 8 + rows * LANE;
+            }
+            return Math.max(Math.min(full, STRIP), Math.min(full, need));
+         } catch (Throwable t) {
+            ProjectPreview.once("the band's fitted height", t);
+            return HEIGHT;
+         }
       }
 
       @Override

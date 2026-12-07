@@ -11,7 +11,6 @@ import bitwig.obf.ecR;                                                  // Bitwi
 import bitwig.obf.dve;                                                  // a widget
 import bitwig.obf.emX;                                                  // the projects list (a tree list)
 import bitwig.obf.emR;                                                  // a row of the projects list
-import bitwig.obf.pPb;                                                  // a list the page shows (Recent, My Projects, My Templates)
 import bitwig.obf.yC;                                                   // a project file the list shows
 import bml.api.Arg;
 import bml.api.At;
@@ -19,6 +18,7 @@ import bml.api.Hook;
 import bml.api.This;
 import com.bitwig.base.geom.IBe;                                        // a direction: across or down
 import com.bitwig.base.io.z2y;                                          // a library path
+import com.bitwig.flt.document.core.master.g2L;                         // the project document Bitwig opens
 import com.bitwig.flt.library.metadata.master.iyP;                      // a project's library entry
 
 import java.io.File;
@@ -56,6 +56,66 @@ public final class ProjectPreviewHooks {
       return ref == null ? null : ref.get();
    }
 
+   /**
+    * The page's panel while its preview is up: null too on a section the preview is kept off (Recent
+    * Projects, when chosen: see Plain), where Bitwig's info line is left as Bitwig fills it (out of sight).
+    */
+   private static Panel preview(aBg page) {
+      Panel panel = panel(page);
+      return panel != null && !panel.plain() ? panel : null;
+   }
+
+   /**
+    * The section each page has open, as its hooks last saw it (Panel.RECENT, another list's number, or
+    * Panel.NO_LIST): known before the page's panel is made (the page picks its first section, then builds
+    * the column the panel goes into).
+    */
+   private static final Map<aBg, Integer> SECTIONS = Collections.synchronizedMap(new WeakHashMap<>());
+
+   /** Every panel there is (one a window), on the UI thread: the preview's tick box turned, they all follow. */
+   static void eachPanel(java.util.function.Consumer<Panel> each) {
+      java.util.List<WeakReference<Panel>> all;
+      synchronized (PANELS) {
+         all = new java.util.ArrayList<>(PANELS.values());
+      }
+      for (WeakReference<Panel> ref : all) {
+         Panel panel = ref == null ? null : ref.get();
+         if (panel != null) {
+            each.accept(panel);
+         }
+      }
+   }
+
+   /**
+    * The page's info line filled again by Bitwig's own fill (aBg.cfM(z2y, iyP), private: the build opens it;
+    * no class above or under aBg has a method of that name and shape), with what it was last filled with.
+    * The line keeps the form it was filled in (the preview's: the name with a magnifier, the date and path
+    * handed to the footer; or Bitwig's own) until it is filled again, so when the preview goes off or on the
+    * section with a project selected, the line would stay in the wrong form (0.2.0-dev.10: "this is left
+    * over when you hide from recent projects", the name and magnifier alone on Bitwig's page). The hooks in
+    * the fill then see the page as it now is.
+    */
+   static void refill(Panel panel) {
+      try {
+         aBg page = null;
+         synchronized (PANELS) {
+            for (Map.Entry<aBg, WeakReference<Panel>> each : PANELS.entrySet()) {
+               WeakReference<Panel> ref = each.getValue();
+               if (ref != null && ref.get() == panel) {
+                  page = each.getKey();
+                  break;
+               }
+            }
+         }
+         Fill fill = page == null ? null : FILLS.get(page);
+         if (fill != null) {
+            page.cfM(fill.path(), fill.entry());                        // Bitwig's own fill, once more
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("filling the info line again", t);
+      }
+   }
+
    private static aBg page(ThreadLocal<WeakReference<aBg>> which) {
       WeakReference<aBg> ref = which.get();
       return ref == null ? null : ref.get();
@@ -84,7 +144,9 @@ public final class ProjectPreviewHooks {
       try {
          if (children != null && children.length == 2) {
             panel = new Panel();
-            parts = new dve[] {children[0], panel.area(children[1])};   // the info line, in the framed preview
+            Integer open = page == null ? null : SECTIONS.get(page);
+            parts = new dve[] {children[0],                             // the info line, in the framed preview
+                  panel.area(children[1], open == null ? Panel.ANY_LIST : open)};
             if (page != null) {
                PANELS.put(page, new WeakReference<>(panel));
             }
@@ -100,12 +162,28 @@ public final class ProjectPreviewHooks {
    /** The page whose info line is being filled, for the gap under it. */
    private static final ThreadLocal<WeakReference<aBg>> FILLING = new ThreadLocal<>();
 
+   /**
+    * What each page's info line was last filled with (the library path and entry Bitwig's loader handed its
+    * fill), for filling it again in the other form when the preview goes off or on the section (see refill).
+    * Let go when another project is selected: its own fill is on the way (or fails, and Bitwig empties the
+    * line).
+    */
+   private static final Map<aBg, Fill> FILLS = Collections.synchronizedMap(new WeakHashMap<>());
+
+   private record Fill(z2y path, iyP entry) {
+   }
+
    @Hook(target = aBg.class, method = "cfM(Lcom/bitwig/base/io/z2y;Lcom/bitwig/flt/library/metadata/master/iyP;)V",
          at = At.ENTRY, id = "info-fill")
-   public static void infoFill(@This aBg page) {
+   public static void infoFill(@This aBg page, @Arg(0) z2y path, @Arg(1) iyP entry) {
+      try {
+         FILLS.put(page, new Fill(path, entry));
+      } catch (Throwable t) {
+         ProjectPreview.once("noting what the info line is filled with", t);
+      }
       try {
          FILLING.set(new WeakReference<>(page));
-         Panel panel = panel(page);
+         Panel panel = preview(page);
          if (panel != null) {
             panel.footerClear();                                       // the date and path, filled as they come
          }
@@ -124,7 +202,7 @@ public final class ProjectPreviewHooks {
       long wanted = gap;
       try {
          aBg page = page(FILLING);
-         if (page != null && panel(page) != null) {
+         if (page != null && preview(page) != null) {
             wanted = 0;
          }
       } catch (Throwable t) {
@@ -144,7 +222,7 @@ public final class ProjectPreviewHooks {
       boolean skip = false;
       try {
          aBg page = page(FILLING);
-         skip = page != null && panel(page) != null;
+         skip = page != null && preview(page) != null;
       } catch (Throwable t) {
          ProjectPreview.once("the info line's author", t);
       }
@@ -164,7 +242,7 @@ public final class ProjectPreviewHooks {
       dve[] parts = children;
       try {
          aBg page = page(FILLING);
-         Panel panel = page == null ? null : panel(page);
+         Panel panel = page == null ? null : preview(page);
          if (panel != null && children != null && children.length > 0 && children[0] != null) {
             parts = children.clone();
             parts[0] = panel.titleRow(children[0]);
@@ -190,7 +268,7 @@ public final class ProjectPreviewHooks {
       String tags = entry.ij_();                                       // Bitwig's own read
       try {
          aBg page = page(FILLING);
-         NO_TAGS.set(page != null && panel(page) != null && (tags == null || tags.isBlank()));
+         NO_TAGS.set(page != null && preview(page) != null && (tags == null || tags.isBlank()));
       } catch (Throwable t) {
          NO_TAGS.remove();
          ProjectPreview.once("the info line's tags", t);
@@ -230,7 +308,7 @@ public final class ProjectPreviewHooks {
    public static duY infoPathText(String path) {
       try {
          aBg page = page(FILLING);
-         PATH.set(page != null && panel(page) != null ? path : null);
+         PATH.set(page != null && preview(page) != null ? path : null);
       } catch (Throwable t) {
          PATH.remove();
          ProjectPreview.once("the info line's path", t);
@@ -248,7 +326,7 @@ public final class ProjectPreviewHooks {
       boolean moved = false;
       try {
          aBg page = page(FILLING);
-         Panel panel = page == null ? null : panel(page);
+         Panel panel = page == null ? null : preview(page);
          if (panel != null) {
             moved = panel.footerModified(line);
          }
@@ -274,7 +352,7 @@ public final class ProjectPreviewHooks {
          boolean ours = PATH.get() != null;
          PATH.remove();
          aBg page = ours ? page(FILLING) : null;
-         Panel panel = page == null ? null : panel(page);
+         Panel panel = page == null ? null : preview(page);
          if (panel != null) {
             moved = panel.footerPath(line);
          }
@@ -288,26 +366,43 @@ public final class ProjectPreviewHooks {
    }
 
    /**
+    * The page picks its first section as it is built (aBg.LzO(), called once from its builder, before the
+    * column the panel goes into): Recent Projects, shown without either of the two methods below; with no
+    * recent project it calls cfM(3) for Quick Start, which sectionOther then notes.
+    */
+   @Hook(target = aBg.class, method = "LzO()V", at = At.ENTRY, id = "section-open")
+   public static void sectionOpen(@This aBg page) {
+      section(page, Panel.RECENT);
+   }
+
+   /**
     * The page opens a section without a file list (Quick Start and the like; Bitwig hides its info line
-    * there): no preview. The section the page opens with is set before the panel is made, which reads it
-    * from the info line (see Panel.bottom).
+    * there): no preview.
     */
    @Hook(target = aBg.class, method = "cfM(I)V", at = At.ENTRY, id = "section-other")
    public static void sectionOther(@This aBg page) {
-      shown(page, false);
+      section(page, Panel.NO_LIST);
    }
 
-   /** The page opens a file list (Recent, My Projects, My Templates): the preview again. */
+   /**
+    * The page opens a file list (0 Recent Projects, 1 My Projects, 2 My Templates, as aBg.MRY(aBl) numbers
+    * its entries; another mod's list has another number): the preview again, but for Recent Projects while
+    * the preview is kept off it (see Plain).
+    */
    @Hook(target = aBg.class, method = "cfM(LpPb;I)V", at = At.ENTRY, id = "section-list")
-   public static void sectionList(@This aBg page) {
-      shown(page, true);
+   public static void sectionList(@This aBg page, @Arg(1) int index) {
+      section(page, index < 0 ? Panel.ANY_LIST : index);
    }
 
-   static void shown(aBg page, boolean list) {
+   private static void section(aBg page, int index) {
       try {
+         if (page == null) {
+            return;
+         }
+         SECTIONS.put(page, index);
          Panel panel = panel(page);
          if (panel != null) {
-            panel.shown(list);
+            panel.section(index);
          }
       } catch (Throwable t) {
          ProjectPreview.once("following the Dashboard's section", t);
@@ -382,6 +477,9 @@ public final class ProjectPreviewHooks {
          File file = null;
          String name = null;
          Object row = change == null ? null : change.MRY();            // the newly selected row
+         if (row != null) {
+            FILLS.remove(page);                                        // the line's next fill is this row's
+         }
          if (row instanceof emR listRow && listRow.MRY() instanceof yC item) {   // its project
             z2y path = item.tp2();                                     // where the project is
             file = path == null ? null : path.cfM();                   // ... as a file
@@ -420,5 +518,25 @@ public final class ProjectPreviewHooks {
          ProjectPreview.once("the notes' scroll bars", t);
       }
       return dSG.cfM(direction);                                       // Bitwig's own
+   }
+
+   /**
+    * The master recorder starts (g2L.Ccl(), 0.2.0-dev.24): Bitwig asks g2L.LIl() for the new take's file, in
+    * the project's master-recordings folder, and hands its path to the audio engine, which writes it. Here
+    * the file may be one of the same name in the folder picked for the project in the gear's panel
+    * (Recorder.takeFile). Ccl() is the only caller of LIl(); the folder's other users (the Browser button
+    * beside the record button, Save As with its copy) ask iYN.IwV() themselves and are left as they are.
+    * Bitwig's own call stays outside any catch, as it was.
+    */
+   @Hook(target = g2L.class, method = "Ccl()V", at = At.REPLACE_CALL, callOwner = g2L.class,
+         call = "LIl()Ljava/io/File;", occurrence = 1, id = "record-to")
+   public static File recordTo(g2L project) {
+      File own = project.LIl();                                        // Bitwig's own
+      try {
+         return Recorder.takeFile(project, own);
+      } catch (Throwable t) {
+         ProjectPreview.once("the hook on a new take's file", t);
+         return own;
+      }
    }
 }

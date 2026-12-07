@@ -36,6 +36,14 @@ final class Artwork {
       }
    };
 
+   /**
+    * Images that couldn't be read, by the same key as CACHE's (the path, size and time), and when
+    * (System.nanoTime()): not read, and not logged, again until the file changes or FAILED_NS have passed
+    * (0.2.0-dev.42; until then at every selection of the project). Guarded by CACHE.
+    */
+   private static final Map<String, Long> FAILED = new HashMap<>();
+   private static final long FAILED_NS = 300_000_000_000L;             // five minutes: a passing fault isn't kept
+
    private static String stem(File project) {
       String name = project.getName();
       return name.toLowerCase(Locale.ROOT).endsWith(".bwproject")
@@ -159,6 +167,10 @@ final class Artwork {
          if (known != null) {
             return known;
          }
+         Long failed = FAILED.get(key);
+         if (failed != null && System.nanoTime() - failed < FAILED_NS) {
+            return null;                                               // couldn't be read, and hasn't changed
+         }
       }
       BufferedImage image = null;
       try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
@@ -181,9 +193,14 @@ final class Artwork {
       } catch (Throwable t) {
          ProjectPreview.log("couldn't read the artwork " + file, t);
       }
-      if (image != null) {
-         synchronized (CACHE) {
+      synchronized (CACHE) {
+         if (image != null) {
             CACHE.put(key, image);
+         } else {
+            if (FAILED.size() > 200) {
+               FAILED.clear();                                         // a bound
+            }
+            FAILED.put(key, System.nanoTime());
          }
       }
       return image;

@@ -43,10 +43,13 @@ import java.util.function.Supplier;
  */
 final class TasksCard extends dWb implements Recorder.OnScreen {
    private static final long ROW_HEIGHT = 20;
+   private static final long LEAST = 70;     // the least the card lays out in (the panel's LEAST_HEIGHT)
    private static final long ICON_WIDTH = 20;
    private static final long CROSS_WIDTH = 8;     // the crosses' column, at the right, right after the text (14,
                                                   // 4 px after it, until dev.20: a long task wrapped ~14 px early)
    private static final int RIGHT_PAD = 3;        // the card's inside right edge (7 until dev.20)
+   private static final int BOTTOM_PAD = 4;       // under the count (7 until 0.2.0-dev.21: "move 1 of 5 down a bit
+                                                  // more"); the recordings card's bar ends as far up (BAR_UNDER)
    private static final int COUNT_PAD = 1;        // "1 of 4 done" ending where the crosses end (dev.21: 10, 9 px
                                                   // short of them once they had moved right)
    private static final long CROSS_LIFT = 2;      // the cross raised off the row's middle, onto its text's line
@@ -57,7 +60,12 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    private final Supplier<File> project;     // the .bwproject, or null while there is none
    private final long width;                 // logical px
    private final long height;                // logical px; below 0: as tall as it is given
+   /** Told the height (logical px) the card needs to show all its tasks, when that changes (see Fold). */
+   java.util.function.LongConsumer need;
+   private final Fold.Need told = new Fold.Need();
    private final dnI count = dnI.meo();      // "2 of 5 done", at the bottom
+   private dWb countRow;                     // ... its row: out of sight in the cards' compact view (compact)
+   private boolean compact;
    private final dnI adding = dnI.meo();     // the add row (after the last task), or why there is none
    private final ListArea area = new ListArea();
    private ecV field;                        // the add row's field: emptied after each task added (see empty)
@@ -72,6 +80,8 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    private String shownText = "";            // the file's text the list was made from (or saved as)
    private int changes;                      // counts the list's loads and saves: a look begun before one is let be
    private boolean looking;                  // a look at the tasks file is under way, off the UI thread
+   private File stampFor;                    // the project whose tasks file was last read by tick, and that
+   private String stamp;                     // file's size and time then (null: not read): see tick
    private volatile boolean onScreen;        // false until Bitwig tells the card it comes on or goes off the screen
    private boolean toEnd;                    // a task was added: the list goes to its bottom once drawn
    private Boolean addShown;                 // whether the add row is in (it is put in only when that changes)
@@ -105,6 +115,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       dWb bottom = dWb.IwV(0);                                         // a row: ... how many are done, at the right
       bottom.JJY();
       bottom.HL(count);
+      countRow = bottom;
 
       newAddRow();
 
@@ -112,7 +123,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       column.HL(dnF.cfM(top, 0, 0, 0, Panel.UNDER_LABEL - 2));         // the first task in line with the other cards'
       column.cfM(area, 1.0f);                                          // the rows and the add row: the room there is
       column.HL(bottom);
-      HL(dnF.cfM(column, 7, RIGHT_PAD, 9, 7));                         // the label 9 px down, as the other cards'
+      HL(dnF.cfM(column, 7, RIGHT_PAD, 9, BOTTOM_PAD));                // the label 9 px down, as the other cards'
 
       file = ask();
       if (text != null && file != null) {
@@ -121,6 +132,33 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
          load();
       }
       Recorder.follow(this, TasksCard::tick);                          // twice a second while it is on the screen
+   }
+
+   /**
+    * The cards' compact view, or not (0.2.0-dev.7: "when in compacted view hide the x of x done in tasks"):
+    * in it the row that says how many tasks are done is out of sight, and the tasks have its room.
+    */
+   void compact(boolean now) {
+      try {
+         if (now == compact || countRow == null || L_()) {
+            return;
+         }
+         compact = now;
+         countRowShown();                                              // visible, or not (Bitwig lays the card out)
+      } catch (Throwable t) {
+         ProjectPreview.once("the tasks card's compact view", t);
+      }
+   }
+
+   /**
+    * The row that says how many tasks are done: in sight with tasks, outside the compact view. With no task
+    * it says nothing, and is out of the layout (0.2.0-dev.8: an empty card ends under its add row, "the + on
+    * the lowest line").
+    */
+   private void countRowShown() {
+      if (countRow != null) {
+         countRow.t_(!compact && !tasks.isEmpty());
+      }
    }
 
    /** The add row: a +, and an empty field (Enter adds what was typed). Made again only once disposed. */
@@ -257,6 +295,12 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    /**
     * Twice a second: the project's file, and its tasks file, as they now are. The tasks file is read off the
     * UI thread (the project may be on a disk that has to wake up), and shown if the list hasn't changed since.
+    *
+    * 0.2.0-dev.42: its size and time are asked first, and it is read only when they differ from the last
+    * read's (until then the whole file, twice a second, for as long as the card was in sight). Read all the
+    * same while a text waits to be written to it (another card's change: Notes hands that text over, no
+    * disk), and while its time is within the last three seconds (a disk that keeps times to the second
+    * can't tell two writes in one second apart, if the size stays: a task ticked, then unticked).
     */
    private void tick() {
       try {
@@ -275,19 +319,38 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
          looking = true;
          File looked = file;
          int seen = changes;
+         String before = looked.equals(stampFor) ? stamp : null;       // as the file was when last read
          ProjectPreview.files(() -> {
             String text = null;
+            String sized = null;
+            boolean unchanged = false;
             try {
-               text = Tasks.text(looked);
-               if (text.isEmpty() && Tasks.fileFor(looked).length() > 0) {
-                  text = null;                                         // there, but not read (too big, held):
-               }                                                       // the list is kept, not emptied
+               File list = Tasks.fileFor(looked);
+               long modified = list.lastModified();                    // (0 for no file)
+               sized = list.length() + ":" + modified;
+               if (sized.equals(before) && !Notes.waitingFile(list)
+                     && Math.abs(System.currentTimeMillis() - modified) > 3000) {
+                  unchanged = true;                                    // as last read: not read again
+               } else {
+                  text = Tasks.text(looked);
+                  if (text.isEmpty() && list.length() > 0) {
+                     text = null;                                      // there, but not read (too big, held):
+                  }                                                    // the list is kept, not emptied
+               }
             } finally {
                String read = text;
+               String readAs = text == null ? null : sized;            // not read: read again at the next look
+               boolean same = unchanged;
                ProjectPreview.ui(() -> {
                   looking = false;
-                  if (read != null && seen == changes && looked.equals(file) && !read.equals(shownText)
-                        && editor == null) {                           // a task being changed meanwhile: not now
+                  if (same) {
+                     return;
+                  }
+                  boolean settled = seen == changes && looked.equals(file)
+                        && editor == null;                             // a task being changed meanwhile: not now
+                  stampFor = looked;
+                  stamp = settled ? readAs : null;                     // not compared now: read again next time
+                  if (read != null && settled && !read.equals(shownText)) {
                      Panel.note("the tasks file changed on disk (another card, or by hand): read again");
                      show(read);                                       // changed in another card, or by hand
                   }
@@ -586,6 +649,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
             done += task.done() && !task.pinned() ? 1 : 0;             // do, until it is unpinned and ticked
          }
          count.cfM(n == 0 ? Panel.small("") : dnF.cfM(Panel.label(done + " of " + n + " done"), 0, COUNT_PAD, 0, 0));
+         countRowShown();
          List<dAa> pins = new ArrayList<>();                          // tinted once made
 
          dWb rows = dWb.UNj((int) ROW_GAP);                            // a column of tasks, a little apart
@@ -777,13 +841,22 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
     * button draws can't hide it). Bitwig's own checkbox icons draw only the tick: Bitwig's checkboxes draw
     * their box themselves.
     */
-   private static final class TickBox extends dWb {
+   static final class TickBox extends dWb {
       private static final long SIZE = 12;
       private final boolean done;
+      private final long wide;                   // its own box (the square is in its middle)
+      private final long tall;
 
       TickBox(dve button, boolean done) {
+         this(button, done, ICON_WIDTH, ROW_HEIGHT);
+      }
+
+      /** A tickbox in a box of another size (the settings panel's: Gear.tick). */
+      TickBox(dve button, boolean done, long wide, long tall) {
          super();
          this.done = done;
+         this.wide = wide;
+         this.tall = tall;
          FzB(IBe.MRY);                                                 // a column
          H_();
          HL(button);
@@ -791,7 +864,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
 
       @Override
       public tfK mL_() {
-         return new tfK(eLY(ICON_WIDTH), eLY(ROW_HEIGHT));
+         return new tfK(eLY(wide), eLY(tall));
       }
 
       @Override
@@ -1236,6 +1309,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       @Override
       public void cfM(SYo g) {
          super.cfM(g);
+         measure();
          try {
             if (toEnd && scroller != null) {
                toEnd = false;
@@ -1247,9 +1321,30 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       }
    }
 
+   /**
+    * The card's height for all its tasks: what it has round the list (its label, the count, its edges), the
+    * tasks as they are laid out (wrapped at the list's width) and the add row under them. Worked out as the
+    * card draws (a task added, ticked or removed, a new width), once it is laid out.
+    */
+   private void measure() {
+      try {
+         if (need == null || yiX() <= 0 || area.yiX() <= 0 || adding.yiX() <= 0) {
+            return;
+         }
+         long device = yiX() - area.yiX() + area.holder.yiX() + eLY(ADD_GAP) + adding.yiX() + eLY(2L);
+         long px = (device * 1000 + eLY(1000L) - 1) / Math.max(1, eLY(1000L));
+         if (told.take(px)) {
+            java.util.function.LongConsumer to = need;
+            ProjectPreview.ui(() -> to.accept(px));                    // after this paint, not in it
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("measuring the tasks", t);
+      }
+   }
+
    @Override
-   public tfK mL_() {                                                  // room for the label, two tasks and the field
-      return height < 0 ? new tfK(0, eLY(ROW_HEIGHT * 5)) : new tfK(0, eLY(height));
+   public tfK mL_() {                                                  // room for the label, a line and the field
+      return height < 0 ? new tfK(0, eLY(LEAST)) : new tfK(0, eLY(height));   // (ROW_HEIGHT * 5 until dev.7)
    }
 
    @Override
@@ -1274,5 +1369,6 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
          ProjectPreview.once("tasks card paint", t);
       }
       super.cfM(g);
+      measure();
    }
 }

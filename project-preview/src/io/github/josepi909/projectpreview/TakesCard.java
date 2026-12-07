@@ -6,6 +6,7 @@ import bitwig.obf.aCp;                                                  // a win
 import bitwig.obf.aXa;                                                  // the browser's preview strip: play, stop, waveform
 import bitwig.obf.dAa;                                                  // a button: text and/or icon, and a click action
 import bitwig.obf.dJH;                                                  // a mouse press, handed to the widget it is for
+import bitwig.obf.dJM;                                                  // a mouse move, handed to the press's tracker
 import bitwig.obf.dKW;                                                  // a context menu, as it is made
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dnF;                                                  // a padding around one widget: left, right, top, bottom
@@ -14,7 +15,9 @@ import bitwig.obf.dnI;                                                  // a hol
 import bitwig.obf.duG;                                                  // a window's root widget
 import bitwig.obf.eeY;                                                  // a theme colour
 import bitwig.obf.eff;                                                  // the theme's colours
+import bitwig.obf.drX;                                                  // a press's tracker: gets the moves until the release
 import bitwig.obf.eoV;                                                  // a mouse event
+import bitwig.obf.eoW;                                                  // a mouse button (cfM: the left one, "SELECTION")
 import bitwig.obf.iok;                                                  // a colour
 import com.bitwig.base.geom.IBe;                                        // a box's direction
 import com.bitwig.base.geom.tfK;                                        // a size: width, height
@@ -63,10 +66,25 @@ import java.util.WeakHashMap;
  * thread, again every two seconds while the card is on the screen (a take renamed or removed in the Finder
  * shows), and when a take recorded with the bar ends. Playback stops when the card goes (another
  * project is clicked, or the Dashboard closes).
+ *
+ * More folders (0.2.0-dev.7, see Sources): right-click the card (anywhere; on a take, under its Rename… and
+ * Delete) for "Recordings from": the project's own takes and each other folder added, shown or not (a dot
+ * marks the shown ones; click to turn one), "Add folder…" (Bitwig's folder dialog), and the folders again to
+ * take one off the list. The other folders are the same for every project. With takes from more than the
+ * project's own folder in the list, each folder's takes come under a small heading with its name.
+ *
+ * Compact (0.2.0-dev.5: the cards folded to the compact view, "scrollbar and play icon, but no player
+ * viewable"): the label and the takes only, in the height the fold gives, scrolling as before; each take's
+ * icon plays and stops it. No preview strip in sight and no record bar. The strip is still made and still in
+ * the card, in a box of no height that is never drawn (see Unseen): Bitwig's player only runs while a strip
+ * of its is on the screen (hgq.UNj, called by the strip's iA_, turns the player on at the first one; hgq.hUR,
+ * by its iB_, stops it and turns it off at the last), and a widget counts as on the screen by its
+ * visibility and its window, not its size (dve.a_ and dve.Bpn; all read in the bytecode).
  */
 final class TakesCard extends dWb implements Recorder.OnScreen {
    private static final String HOVER = "Hover Icon button (brighter)";
-   private static final int SHOWN = 5;         // takes in sight at once: the list is as tall as five, no more
+   private static final int SHOWN = 4;         // takes in sight at once: the list is as tall as four, no more
+                                               // (five until 0.2.0-dev.21: "reducing number of recordings by one")
                                                // (dev.16: it took the card's room left, and cut a sixth in half)
    private static final long PLAY_WIDTH = 16;  // the play icons' column (20 until dev.15): the button as wide,
                                                // so it doesn't cut its icon (it is at the button's padding)
@@ -81,22 +99,36 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
                                                // at its style's top padding: 3 px under the text)
    private static final long HEADER_HEIGHT = 16; // the header's row: the first take in line with the other cards'
    private static final long TAKE_HEIGHT = 36; // a take: its name, then when and how long (34 until dev.16):
-                                               // five fill the 183 px the card has for the list (300 px tall)
+                                               // four fill the 144 px the card has for the list (264 px tall)
    private static final long STRIP_HEIGHT = 42; // Bitwig's preview strip (38 px), or a word in its place: fixed,
-   private static final long BAR_HEIGHT = 24;   // ... as is the record bar's (a button, or a word), so the
-                                                // card doesn't move as they come
+   static final long BAR_HEIGHT = 31;           // ... as is the record bar's (a button, or a word), so the
+                                                // card doesn't move as they come. 24 until 0.2.0-dev.21: now
+                                                // down to BAR_UNDER px off the card's bottom, where the tasks'
+                                                // count ends, so the bar's words are on the count's line
+   private static final int BAR_UNDER = 4;      // under the bar (the tasks card's bottom padding: BOTTOM_PAD)
    private static final long WIDE = Integer.MAX_VALUE;   // as wide as the card is given: the rest of the page's width
    private static final long WANT_NS = 120_000_000_000L;   // how long a take clicked during a load waits for it
 
+   private static final long COMPACT_ROUND = 9 + 8 + HEADER_HEIGHT + 6;   // a compact card's edges, header and gap
+
    private final File project;
    private final long width;
-   private final long height;
+   private final boolean compact;             // the label and the takes only (the cards' compact view)
+   private long height;                       // as the fold has it (see resize)
+   private int rows = SHOWN;                  // takes in sight at that height: 1 to SHOWN
+   private TakeArea takeArea;
+   /** Run (on the UI thread) when the number of takes changes: the fold may fit the cards to it. */
+   Runnable counted;
    private final dnI header = dnI.meo();
    private final dnI list = dnI.meo();
    private final dnI strip = dnI.meo();       // Bitwig's preview strip, or a word on it
    private AWA bitwig;                        // Bitwig's preview player in the open project; null: none (yet)
    private pHd playerProject;                 // the project it was made in
    private Guard guard;                       // the strip, as the card holds it
+   private final dnI lightSpot = dnI.meo();   // the mod's own strip, for a take it reads itself (see LightStrip)
+   private LightStrip lightStrip;             // ... the one in it (null: none, Bitwig's strip shows)
+   private Recordings.Take lit;               // the take in it (noted in a compact card too, which shows no strip)
+   private String litVersion;                 // ... its size and time then
    Runnable bar;                              // the record bar under it all (see Recorder): kept, and ticked, by the card
    private volatile boolean onScreen;         // set as Bitwig tells the card it comes on (iA_) or goes off (iB_) the
                                               // screen: false until then, so a card built hidden makes no player
@@ -115,24 +147,150 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    private List<Recordings.Take> takes = new ArrayList<>();
    private boolean looked;
    private Scrolling.View scroller;           // the takes' scroll view (null if it couldn't be made)
+   private int sourcesSeen = Sources.version();   // the folders' list as the takes were last looked for
+   private boolean datesSeen = datesHidden();  // "Hide recording dates" as the rows were last made
+   private Boolean userTab;                   // 0.2.0-dev.26, the header's two tabs: the one picked (null: none
+                                              // picked yet, the tab of the folder the project records to)
+   private boolean remembered;                // 0.2.0-dev.42: the takes shown are the ones this project's last
+                                              // card had (REMEMBERED), until this card's first look is back
+   // What the header and the rows were last made from (0.2.0-dev.42, see refresh): made again only when one
+   // of these differs.
+   private boolean built;                     // made at all, and to the end
+   private List<Recordings.Take> builtAll;    // the takes (the list itself: a look that finds a change gives a new one)
+   private boolean builtSplit, builtUser, builtDates, builtKnown, builtTinted;
+   private String builtNotice;
+   private String builtPlaying;               // which rows showed the stop icon
+   private int builtSources;                  // Sources.version() then
 
-   TakesCard(File project, long width, long height) {
+   /**
+    * What each project's takes card last showed (0.2.0-dev.42): its takes as last listed and the tab picked,
+    * by project file, for the last few projects. A change of the view's size makes a new card (the card for
+    * its compact one, or back): it started empty ("…" until its first look was back) and on the tab the
+    * project records to, whatever was picked. Now it starts with the list and the tab the card before had;
+    * its own first look follows as before and corrects it. No widgets are kept here: files, names, numbers.
+    */
+   private record Kept(List<Recordings.Take> takes, Boolean tab) {
+   }
+
+   private static final int KEPT = 40;
+   private static final Map<File, Kept> REMEMBERED = new java.util.LinkedHashMap<>(16, 0.75f, true) {   // guarded by itself
+      @Override
+      protected boolean removeEldestEntry(Map.Entry<File, Kept> eldest) {
+         return size() > KEPT;
+      }
+   };
+
+   /** The card's takes and tab kept for the project's next card (once it has looked, or started from kept ones). */
+   private void remember() {
+      try {
+         if (looked || remembered) {
+            synchronized (REMEMBERED) {
+               REMEMBERED.put(project, new Kept(takes, userTab));
+            }
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("keeping the takes for the next card", t);
+      }
+   }
+
+   /** Every takes card made and not yet disposed (weakly held), for stray(). Guarded by itself. */
+   private static final List<WeakReference<TakesCard>> LIVE = new ArrayList<>();
+
+   TakesCard(File project, long width, long height, boolean compact) {
       super();
       this.project = project;
       this.width = width;
       this.height = height;
+      this.compact = compact;
+      rows = rowsAt(height);
       FzB(IBe.MRY);                                                    // a column
       H_();
       strip.cfM(Panel.small(""));
       dWb column = dWb.UNj(6);
       column.HL(new Wide(header, HEADER_HEIGHT));                      // the label, at the top as the other cards'
-      column.cfM(new TakeArea(), 1.0f);                                // the takes: the room the card has left
-      column.HL(new Wide(strip, STRIP_HEIGHT));                        // the preview strip under them
-      column.HL(new Wide(Recorder.dashboardBar(project, this), BAR_HEIGHT));   // the record bar
-      HL(dnF.cfM(column, 10, 10, 9, 8));
+      takeArea = new TakeArea();
+      column.cfM(takeArea, 1.0f);                                      // the takes: the room the card has left
+      if (compact) {
+         dWb all = dWb.UNj(0);                                         // a column, nothing between its two parts:
+         all.HL(dnF.cfM(column, 10, 10, 9, 8));                        // the label and the takes,
+         all.HL(new Unseen(strip));                                    // and Bitwig's strip, out of sight
+         HL(all);
+      } else {
+         dWb strips = dWb.UNj(0);                                      // Bitwig's preview strip, or the mod's own
+         strips.HL(strip);                                             // light one: one of the two is in sight
+         strips.HL(lightSpot);
+         lightSpot.cfM(Panel.small(""));
+         lightSpot.t_(false);
+         column.HL(new Wide(strips, STRIP_HEIGHT));                    // the strip under the takes
+         column.HL(new Wide(Recorder.dashboardBar(project, this), BAR_HEIGHT));   // the record bar
+         HL(dnF.cfM(column, 10, 10, 9, BAR_UNDER));
+      }
+      try {
+         synchronized (LIVE) {
+            LIVE.removeIf(ref -> ref.get() == null || ref.get().L_());   // the collected and the disposed go
+            LIVE.add(new WeakReference<>(this));
+         }
+         Kept kept;
+         synchronized (REMEMBERED) {
+            kept = REMEMBERED.get(project);
+         }
+         if (kept != null) {                                           // dev.42: as this project's last card was
+            takes = kept.takes();
+            userTab = kept.tab();
+            remembered = true;
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("starting the takes card from the last one", t);
+      }
       refresh();
       relook();
       Recorder.follow(this, TakesCard::tick);                          // twice a second while it is on the screen
+   }
+
+   /** What the card has round its takes: its edges, the header, the preview strip and the record bar. */
+   private static final long ROUND = 9 + BAR_UNDER + HEADER_HEIGHT + 6 + 6 + STRIP_HEIGHT + 6 + BAR_HEIGHT;   // 120:
+                                              // with SHOWN takes 264, the cards' height unfolded (nothing to spare:
+                                              // the bar ends where the padding starts)
+
+   /** The card's height (logical px) with that many takes all in sight: one at least, SHOWN at the most. */
+   static long need(int takes) {
+      return ROUND + TAKE_HEIGHT * Math.max(1, Math.min(SHOWN, takes));
+   }
+
+   /** The compact card's height (logical px) for that many takes, all in sight (the panel caps it). */
+   static long compactNeed(int takes) {
+      return COMPACT_ROUND + TAKE_HEIGHT * Math.max(1, Math.min(SHOWN, takes));
+   }
+
+   /** The takes in sight in a card that tall: whole ones only, one at least, SHOWN at the most. */
+   private static int rowsAt(long height) {
+      return (int) Math.max(1, Math.min(SHOWN, (height - ROUND) / TAKE_HEIGHT));
+   }
+
+   /** How many takes there are (0 until they are looked for). */
+   int count() {
+      return takes.size();
+   }
+
+   /**
+    * Another height (the cards folded or unfolded, or fitted to what is in them): the takes' room is as many
+    * whole takes as it holds, and Bitwig lays the card out again (dve.iQ_ clears a widget's sizes and those
+    * of the widgets it is in, and asks for a layout; read in its bytecode).
+    */
+   void resize(long now) {
+      try {
+         if (now == height || L_()) {
+            return;
+         }
+         height = now;
+         rows = rowsAt(now);
+         if (takeArea != null) {
+            takeArea.again();                                          // its sizes, then each widget's up from it
+         }
+         iQ_();
+      } catch (Throwable t) {
+         ProjectPreview.once("the takes card's new height", t);
+      }
    }
 
    @Override
@@ -181,6 +339,47 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
+   /**
+    * Bitwig's preview strip in a compact card: in the card, so Bitwig counts it as on the screen and its
+    * player plays (see the class's note), but of no height and never drawn.
+    */
+   private final class Unseen extends dWb {
+      Unseen(dve content) {
+         super();
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         HL(content);
+      }
+
+      @Override
+      public tfK mL_() {
+         return new tfK(0, 0);
+      }
+
+      @Override
+      public tfK iH_() {
+         try {
+            return new tfK(eLY(listWidth()), 0);
+         } catch (Throwable t) {
+            return new tfK(0, 0);
+         }
+      }
+
+      @Override
+      public tfK nj_() {
+         return new tfK(WIDE, 0);
+      }
+
+      @Override
+      public void b_(SYo g) {                                          // its children's paint: none
+      }
+   }
+
+   /** The takes' room (logical px): whole takes in the card; in a compact one, all the height it has left. */
+   private long listTall() {
+      return compact ? Math.max(TAKE_HEIGHT, height - COMPACT_ROUND) : TAKE_HEIGHT * rows;
+   }
+
    /** The takes' width: the card's, inside its padding. */
    private long listWidth() {
       return Math.max(40L, width - 20);
@@ -209,8 +408,14 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          if (++ticks % 4 == 0) {
             relook();                                                  // renamed, removed or added in the Finder
          }
+         if (sourcesSeen != Sources.version() && !relooking) {         // a folder added, shown or hidden (here or
+            relook();                                                  // in another window): its takes come or go
+         }
+         if (datesSeen != datesHidden()) {                             // ticked in the gear's panel: the rows again
+            refresh();
+         }
          checkPlayer();
-         if (bitwig == null && !makeFailed && looked && !takes.isEmpty() && document() != null) {
+         if (bitwig == null && !makeFailed && looked && bitwigFirst() && document() != null) {
             makePlayer();
             preload();
          }
@@ -226,10 +431,13 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             hinted = true;
             strip.cfM(dnF.cfM(Panel.small("Open a project to scrub takes in Bitwig's preview player"), 2, 0, 4, 0));
          }
-         boolean playing = bitwig != null && bitwig.tp2();
+         boolean playing = bitwig != null && bitwig.tp2() || Player.isPlaying();
          if (shownPlaying == null || playing != shownPlaying) {
             shownPlaying = playing;
             refresh();
+         }
+         if (lightStrip != null) {
+            lightStrip.follow();                                       // its icons, and the place heard
          }
       } catch (Throwable t) {
          ProjectPreview.once("Bitwig's preview player", t);
@@ -507,7 +715,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     */
    private void preload() {
       try {
-         if (!onScreen || bitwig == null || takes.isEmpty() || !alive(playerProject)) {
+         if (!onScreen || takes.isEmpty()) {
             return;
          }
          if (recording()) {
@@ -515,21 +723,37 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             return;
          }
          preloadPending = false;
-         if (bitwig.tp2() || loading(bitwig) || wanted != null) {
-            return;                                                    // playing, loading, or a take clicked waits
-         }
-         Recordings.Take newest = null;                                // the newest finished take: one Bitwig is
-         for (Recordings.Take take : takes) {                          // still writing can't be opened yet
-            if (take.written) {
-               newest = take;
-               break;
+         boolean busy = bitwig != null && alive(playerProject) && (bitwig.tp2() || loading(bitwig));
+         if (Player.isPlaying() && !busy && wanted == null) {          // dev.34: playing on after a size change:
+            for (Recordings.Take take : takes) {                       // its take in this card's strip
+               if (take.sound != null && Player.isPlaying(take.file)
+                     && (lit == null || !lit.file.equals(take.file))) {
+                  light(take);
+                  refresh();
+               }
             }
          }
-         if (newest != takes.get(0)) {
+         if (busy || wanted != null || Player.isPlaying()) {
+            return;                                                    // playing, loading, or a take clicked waits
+         }
+         Recordings.Take newest = newest();                            // the newest finished take: one Bitwig is
+         if (newest != takes.get(0)) {                                 // still writing can't be opened yet
             preloadPending = true;                                     // the newest, once it is finished
          }
          if (newest == null) {
             return;
+         }
+         if (newest.sound != null) {                                   // one the mod reads itself: in its own
+            if (lit == null || !lit.file.equals(newest.file) || !newest.version().equals(litVersion)) {
+               light(newest);                                          // strip, at once (see LightStrip)
+            }
+            return;
+         }
+         if (bitwig == null || !alive(playerProject) || newest.size > PRELOAD_MOST) {
+            return;                                                    // no player; or a big packed file, which
+         }                                                             // Bitwig loads only when it is clicked
+         if (lit != null) {
+            unlight();
          }
          String path = newest.file.getPath();
          if (path.equals(loaded) && newest.version().equals(loadedVersion)) {
@@ -542,15 +766,568 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          loaded = path;
          loadedVersion = newest.version();
       } catch (Throwable t) {
-         ProjectPreview.once("loading the newest take into Bitwig's preview strip", t);
+         ProjectPreview.once("loading the newest take into the strip", t);
+      }
+   }
+
+   /** The newest finished take (null: none): one Bitwig is still writing isn't shown or played yet. */
+   private Recordings.Take newest() {
+      for (Recordings.Take take : takes) {
+         if (take.written) {
+            return take;
+         }
+      }
+      return null;
+   }
+
+   /** A packed file (FLAC, MP3, ...) larger than this isn't loaded into Bitwig's strip until it is clicked. */
+   private static final long PRELOAD_MOST = 64L << 20;
+
+   /**
+    * Whether the newest take is one for Bitwig's player to show as the card comes up: only then is Bitwig's
+    * player made before a take is clicked (0.2.0-dev.13; until then, with any take: a player, and a load into
+    * the audio engine, for every project looked at).
+    */
+   private boolean bitwigFirst() {
+      Recordings.Take newest = newest();
+      return newest != null && newest.sound == null && newest.size <= PRELOAD_MOST;
+   }
+
+   /** The take in the mod's own strip: its waveform at once, played from the disk (see LightStrip). */
+   private void light(Recordings.Take take) {
+      try {
+         lit = take;
+         litVersion = take.version();
+         Player.warm();                                                // its first play as quick as the later ones
+         if (compact || L_()) {
+            return;                                                    // no strip in sight
+         }
+         lightStrip = new LightStrip(take);
+         lightSpot.cfM(lightStrip);
+         strip.t_(false);
+         lightSpot.t_(true);
+      } catch (Throwable t) {
+         ProjectPreview.once("showing a take in the light strip", t);
+      }
+   }
+
+   /** The mod's own strip away: Bitwig's shows again. */
+   private void unlight() {
+      try {
+         lit = null;
+         litVersion = null;
+         if (lightStrip != null) {
+            lightStrip = null;
+            lightSpot.cfM(Panel.small(""));
+         }
+         lightSpot.t_(false);
+         strip.t_(true);
+      } catch (Throwable t) {
+         ProjectPreview.once("taking the light strip away", t);
+      }
+   }
+
+   /** Bitwig's player stopped, if it plays (a take of the mod's own player is about to). */
+   private void stopBitwig() {
+      try {
+         wanted = null;
+         if (bitwig != null && alive(playerProject) && bitwig.tp2()) {
+            bitwig.BNq();
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("stopping Bitwig's preview player", t);
+      }
+   }
+
+   /** The mod's own player stopped, or came to the take's end: the icons follow. */
+   private void ended() {
+      try {
+         if (!L_()) {
+            refresh();
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("a take's end", t);
+      }
+   }
+
+   /** A take of the mod's own, played from that frame. */
+   private void playLight(Recordings.Take take, long frame) {
+      stopBitwig();
+      if (lit == null || !lit.file.equals(take.file) || !take.version().equals(litVersion)) {
+         light(take);
+      }
+      Player.play(take.file, frame, this::ended);
+      refresh();
+   }
+
+   /**
+    * The mod's own strip for a WAV or AIFF take (0.2.0-dev.13: "make sure change recordings is instant..and
+    * viewable"), looking as Bitwig's own does (0.2.0-dev.18: "we need this styling back", his picture of
+    * Bitwig's strip; measured in it): one black plate, and on it the volume bar at the left (dim orange up to
+    * where it is set, an orange line on top; 0.2.0-dev.19, dev.18 had taken it for a level meter: "volume was
+    * missing initially then arrived, then jumpy"), the take's waveform in Bitwig's blue, and at the right a play
+    * (or stop) icon over the speaker, which is whether a click on a take's name plays it (Follow). No time
+    * beside it any more (Bitwig's has none; a take's length is in its row).
+    *
+    * The waveform is read from the file in places, off the UI thread (Sound.peaks: at once, whatever the
+    * file's size), and the take plays from the disk (Player), so nothing is loaded into Bitwig's audio engine.
+    * A click in the waveform plays from there. While it plays, the played part is dimmed, a white line marks
+    * the place heard, and the strip is drawn again some fifteen times a second.
+    */
+   private final class LightStrip extends dWb {
+      private static final long TALL = 38;        // as Bitwig's strip
+      private static final int COLUMNS = 2000;    // the waveform as read: more than the strip has pixels
+      private static final long METER = 13;       // the volume bar's width, as Bitwig's (11 and 1 each side)
+      private static final long ICON = 17;        // the play and speaker icons' boxes, as Bitwig's
+      private final Recordings.Take take;
+      private final Sound sound;
+      private final dnI button = dnI.meo();
+      private final dnI speaker = dnI.meo();
+      private final Wave wave = new Wave();
+      private final VolumeBar meter = new VolumeBar();
+      private volatile float[] peaks;
+      private Boolean shownPlaying;
+      private Boolean shownFollow;
+      private dAa speakerIcon;                    // the speaker as last made,
+      private boolean speakerTinted;              // and whether it has its colour yet (only once on the screen)
+      private long at = -1;                       // the frame heard (-1: not playing)
+      private boolean running;                    // the quick redraws are under way
+
+      LightStrip(Recordings.Take take) {
+         super();
+         this.take = take;
+         this.sound = take.sound;
+         FzB(IBe.MRY);                                                 // a column
+         H_();
+         dWb buttons = dWb.UNj(0);                                     // a column: play over the speaker
+         buttons.HL(new Panel.Box(button, ICON, ICON));
+         buttons.HL(new Panel.Box(speaker, ICON, ICON));
+         dWb row = dWb.IwV(5);                                         // a row: the volume, the waveform, the icons
+         row.HL(meter);
+         row.cfM(wave, 1.0f);
+         row.HL(new Panel.Middle(buttons, TALL));
+         HL(dnF.cfM(row, 4, 3, 0, 0));                                 // 4 px clear at the left, 3 at the right
+         Player.gain(Volume.gain(Volume.at()));                        // as loud as the bar says, from the first play
+         follow();
+         float[] known = sound.peaksKnown(COLUMNS);
+         if (known != null) {
+            peaks = known;
+         } else {
+            ProjectPreview.background(() -> {
+               try {
+                  float[] read = sound.peaks(COLUMNS);
+                  ProjectPreview.ui(() -> {
+                     try {
+                        peaks = read;
+                        if (!L_()) {
+                           wave.jbi();                                 // drawn again
+                        }
+                     } catch (Throwable t) {
+                        ProjectPreview.once("showing a take's waveform", t);
+                     }
+                  });
+               } catch (Throwable t) {
+                  ProjectPreview.once("reading a take's waveform", t);
+               }
+            });
+         }
+      }
+
+      /** The icons and the played part as things stand (twice a second from the card, and at each change). */
+      void follow() {
+         try {
+            if (L_()) {
+               return;
+            }
+            boolean playing = Player.isPlaying(take.file);
+            boolean turned = shownPlaying == null || playing != shownPlaying;
+            if (turned) {
+               shownPlaying = playing;
+               dAa play = dAa.mtS();
+               play.TMF(playing ? "stop.svg" : "play.svg");
+               play.Hnt(() -> click(take));
+               play.tp2(HOVER);
+               button.cfM(play);
+            }
+            boolean on = Follow.on();
+            if (shownFollow == null || on != shownFollow) {
+               shownFollow = on;
+               dAa icon = dAa.mtS();
+               icon.TMF("play_follow_selection.svg");                  // Bitwig's speaker, as in its own strip
+               icon.Hnt(this::speakerClicked);
+               icon.tp2(HOVER);
+               speaker.cfM(icon);
+               speakerIcon = icon;
+               speakerTinted = false;
+            }
+            tintSpeaker();                                             // at every look: it costs nothing
+            if (!speakerTinted) {
+               ProjectPreview.ui(this::tintSpeaker);                   // and once the new icon has its style
+            }
+            long before = at;
+            at = playing ? Math.max(0, Player.frame(take.file)) : -1;
+            if (playing || turned || at != before) {                   // 0.2.0-dev.42: drawn again only while it
+               wave.jbi();                                             // plays or as it starts or stops (at every
+            }                                                          // tick until then, playing or not)
+            if (playing && !running) {
+               running = true;
+               quick();
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("the light strip", t);
+         }
+      }
+
+      /** The speaker clicked: a click on a take's name plays it from now on, or no longer does. */
+      private void speakerClicked() {
+         try {
+            Follow.set(!Follow.on());
+            ProjectPreview.log("a take plays as its name is clicked: " + (Follow.on() ? "on" : "off"), null);
+            follow();
+         } catch (Throwable t) {
+            ProjectPreview.once("the strip's speaker", t);
+         }
+      }
+
+      /**
+       * The speaker's colour: light while on, grey while off, from the card's theme as the stars' are. Only
+       * once the strip is on the screen. (dev.18 and dev.19 set it once, as the icon was made, from the
+       * strip's own theme and with any fault kept quiet: "the white speaker does nothing".)
+       */
+      private void tintSpeaker() {
+         try {
+            dAa icon = speakerIcon;
+            if (icon == null || !onScreen || L_() || TakesCard.this.L_()) {
+               return;
+            }
+            eff colours = TakesCard.this.jl_().BAa();
+            icon.VpW().setValue(Follow.on() ? colours.MYI() : colours.Dah());   // icon_color_style
+            speakerTinted = true;
+         } catch (Throwable t) {
+            ProjectPreview.once("the speaker's colour", t);
+         }
+      }
+
+      /** While the take plays and the strip is in sight: the played part, drawn again a moment later. */
+      private void quick() {
+         Recorder.later(66, () -> {
+            try {
+               if (L_() || !onScreen || lightStrip != this || !Player.isPlaying(take.file)) {
+                  running = false;
+                  return;
+               }
+               at = Math.max(0, Player.frame(take.file));
+               wave.jbi();
+               quick();
+            } catch (Throwable t) {
+               running = false;
+               ProjectPreview.once("the light strip's redraw", t);
+            }
+         });
+      }
+
+      // Bitwig's own strip, as measured in his picture of it (0.2.0-dev.18):
+      private static final int PLATE = 0xFF0A0A0A;   // its black,
+      private static final int WAVE = 0xFF4490D1;    // its waveform's blue (dev.14 to dev.17: #51ACFA),
+      private static final int PLAYED = 0xFF2B5B84;  // that blue dimmed (the part played),
+      private static final int LEVEL = 0xFF4B2711;   // its volume bar's body
+      private static final int LEVEL_TOP = 0xFFF16E24;   // and the line on top of it
+
+      /** The plate, under all of it. */
+      @Override
+      public void cfM(SYo g) {
+         super.cfM(g);
+         try {
+            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
+            double w = Sxo(), h = yiX();
+            if (w <= 0 || h <= 0) {
+               return;
+            }
+            iok plate = new iok(PLATE);
+            xWe.cfM(g, u, 0, 0, w, h, plate, plate, (int) Math.round(3 * u));
+         } catch (Throwable t) {
+            ProjectPreview.once("the light strip's plate", t);
+         }
+      }
+
+      /** Columns from..to of the waveform as one filled shape, mirrored about the middle line. */
+      private void shape(SYo g, double[] half, int from, int to, double x0, double u, double middle, iok colour) {
+         if (to <= from) {
+            return;
+         }
+         g.nVd();                                                      // a new path
+         g.MRY(x0 + from * u, middle - half[from]);                    // move to
+         for (int i = from; i < to; i++) {
+            g.cfM(x0 + (i + 0.5) * u, middle - half[i]);               // line to: along the top
+         }
+         g.cfM(x0 + to * u, middle - half[to - 1]);
+         g.cfM(x0 + to * u, middle + half[to - 1]);
+         for (int i = to - 1; i >= from; i--) {
+            g.cfM(x0 + (i + 0.5) * u, middle + half[i]);               // back along the bottom
+         }
+         g.cfM(x0 + from * u, middle + half[from]);
+         g.E3();                                                       // closed
+         g.Hnt(colour);
+         g.wGc();                                                      // filled
+      }
+
+      /**
+       * The volume, as Bitwig's bar: dim orange from 4 px above the plate's bottom up to where it is set, with
+       * an orange line on top; always there, playing or not. A click in it sets it to the click's height, and
+       * a drag moves it with the mouse (VolumeDrag) (Volume: the take as it is at about four fifths of the
+       * way up, where it starts; +6 dB at the top; silence at the bottom). What plays follows at once.
+       */
+      private final class VolumeBar extends dWb {
+         VolumeBar() {
+            super();
+            FzB(IBe.MRY);
+            H_();
+         }
+
+         private tfK size() {
+            return new tfK(eLY(METER), eLY(TALL));
+         }
+
+         @Override
+         public tfK mL_() {
+            return size();
+         }
+
+         @Override
+         public tfK iH_() {
+            return size();
+         }
+
+         @Override
+         public tfK nj_() {
+            return size();
+         }
+
+         @Override
+         public boolean cfM(double x, double y, eoV keys) {            // protected in Bitwig; public in the compile jar
+            return true;                                               // a press here is the bar's
+         }
+
+         @Override
+         public void cfM(dJH press) {                                  // protected in Bitwig; public in the compile jar
+            try {
+               to(press.Grk());                                        // in the widget (dve.cfM(dJH) checks it so)
+            } catch (Throwable t) {
+               ProjectPreview.once("a click in the volume bar", t);
+            }
+         }
+
+         /**
+          * A press of the left button here gets a tracker of the bar's own, as Bitwig's buttons give theirs
+          * (dzg.MRY; the window asks each widget under the mouse through dve.IwV, and hands the tracker the
+          * press, every move and the release): the volume follows the mouse while the button is down
+          * (0.2.0-dev.20: "add dragging to the volume bar").
+          */
+         @Override
+         public drX MRY(eoW button, double x, double y, eoV keys, int clicks) {   // protected in Bitwig; public in the compile jar
+            try {
+               if (button == eoW.cfM && !L_()) {
+                  return new VolumeDrag(this::to);
+               }
+            } catch (Throwable t) {
+               ProjectPreview.once("a press in the volume bar", t);
+            }
+            return super.MRY(button, x, y, keys, clicks);
+         }
+
+         /** The volume set to a height in the bar (the widget's own y, 0 at its top). */
+         private void to(double y) {
+            try {
+               if (L_()) {
+                  return;
+               }
+               double h = yiX();
+               double edge = eLY(4L);                                  // the bar's 4 px clear, top and bottom
+               if (h <= 2 * edge) {
+                  return;
+               }
+               float place = (float) Math.max(0, Math.min(1, (h - edge - y) / (h - 2 * edge)));
+               if (Math.abs(place - Volume.UNITY) < 0.04f) {
+                  place = Volume.UNITY;                                // near the take as it is: just that
+               }
+               if (place == Volume.at()) {
+                  return;
+               }
+               Volume.set(place);
+               Player.gain(Volume.gain(place));
+               jbi();                                                  // drawn again
+            } catch (Throwable t) {
+               ProjectPreview.once("setting the volume", t);
+            }
+         }
+
+         @Override
+         public void cfM(SYo g) {
+            super.cfM(g);
+            try {
+               double u = g.cfM(1000L) / 1000.0;                       // one pixel at the drawing's scale
+               double w = Sxo(), h = yiX();
+               if (w <= 0 || h <= 8 * u) {
+                  return;
+               }
+               double top = 4 * u, bottom = h - 4 * u;
+               double y = Math.round(bottom - Volume.at() * (bottom - top));
+               iok body = new iok(LEVEL);
+               iok line = new iok(LEVEL_TOP);
+               if (bottom - y > 2 * u) {
+                  xWe.cfM(g, u, 0, y + 2 * u, w, bottom - y - 2 * u, body, body, 0);
+               }
+               xWe.cfM(g, u, 0, Math.min(y, bottom - 2 * u), w, 2 * u, line, line, 0);
+            } catch (Throwable t) {
+               ProjectPreview.once("the light strip's volume bar", t);
+            }
+         }
+      }
+
+      /** The waveform: takes a press (played from there), and draws itself. */
+      private final class Wave extends dWb {
+         Wave() {
+            super();
+            FzB(IBe.MRY);
+            H_();
+         }
+
+         @Override
+         public tfK mL_() {
+            return new tfK(eLY(40L), eLY(TALL));
+         }
+
+         @Override
+         public tfK iH_() {
+            return mL_();
+         }
+
+         @Override
+         public tfK nj_() {
+            return new tfK(WIDE, eLY(TALL));
+         }
+
+         @Override
+         public boolean cfM(double x, double y, eoV keys) {            // protected in Bitwig; public in the compile jar
+            return true;                                               // a press here is the waveform's
+         }
+
+         @Override
+         public void cfM(dJH press) {                                  // protected in Bitwig; public in the compile jar
+            try {
+               double wide = Sxo();
+               double x = press.hbP();                                 // in the widget (dve.cfM(dJH) checks it so)
+               if (wide <= 0 || sound.frames <= 0) {
+                  return;
+               }
+               long frame = (long) (Math.max(0, Math.min(1, x / wide)) * sound.frames);
+               ProjectPreview.ui(() -> {                               // after the press
+                  try {
+                     if (!L_() && take.written) {
+                        playLight(take, Math.min(frame, sound.frames - 1));
+                     }
+                  } catch (Throwable t) {
+                     ProjectPreview.once("playing a take from a place in it", t);
+                  }
+               });
+            } catch (Throwable t) {
+               ProjectPreview.once("a click in a take's waveform", t);
+            }
+         }
+
+         @Override
+         public void cfM(SYo g) {
+            super.cfM(g);
+            try {
+               // 0.2.0-dev.14 ("player has changed color"; his choice: "Blue, like before"): a filled waveform
+               // in Bitwig's blue, a white line at the place heard, the played part the same blue dimmed.
+               // 0.2.0-dev.18: the plate is the strip's (under the volume bar and the icons too), the blue as
+               // measured in his picture of Bitwig's strip.
+               double u = g.cfM(1000L) / 1000.0;                       // one pixel at the drawing's scale
+               double w = Sxo(), h = yiX();
+               iok blue = new iok(WAVE);
+               iok dim = new iok(PLAYED);
+               if (w <= 0 || h <= 0) {
+                  return;
+               }
+               float[] read = peaks;
+               double middle = Math.round(h / 2);
+               double room = h / 2 - 3 * u;
+               double x0 = 0;
+               double inside = w;
+               int columns = (int) Math.floor(inside / u);             // one a pixel
+               double heard = at < 0 || sound.frames <= 0 ? -1 : at / (double) sound.frames;
+               if (read == null || read.length == 0 || columns <= 0) {
+                  xWe.cfM(g, u, x0, middle, Math.max(0, inside), u, blue, blue, 0);   // not read yet: a line
+                  return;
+               }
+               double[] half = new double[columns];
+               for (int c = 0; c < columns; c++) {
+                  int from = (int) ((long) c * read.length / columns);
+                  int to = Math.max(from + 1, (int) ((long) (c + 1) * read.length / columns));
+                  float peak = 0;
+                  for (int i = from; i < to && i < read.length; i++) {
+                     peak = Math.max(peak, read[i]);
+                  }
+                  half[c] = Math.max(u / 2, peak * room);
+               }
+               int split = heard < 0 ? 0 : Math.max(0, Math.min(columns, (int) Math.round(heard * columns)));
+               shape(g, half, 0, split, x0, u, middle, dim);           // what has played
+               shape(g, half, split, columns, x0, u, middle, blue);    // what is to come (all of it when stopped)
+               if (heard >= 0) {
+                  iok line = new iok(0xFFFFFFFF);                      // the place heard: a white line
+                  xWe.cfM(g, u, x0 + split * u, 2 * u, u, h - 4 * u, line, line, 0);
+               }
+            } catch (Throwable t) {
+               ProjectPreview.once("a take's waveform", t);
+            }
+         }
       }
    }
 
    /**
-    * One take's row, of fixed size. Right-clicked anywhere on it, it offers Rename…: Bitwig makes the menu
-    * for the widget under the mouse, then asks each widget above it that says it has a menu (ja_) to add
-    * to it (cfM(menu, event)); the menu shows if anything was added.
+    * The volume bar's press tracker (0.2.0-dev.20). Bitwig's window hands it the press (cfM(dJH)), every move
+    * until the release (drX.hUR(dJM) adds the move up, then cfM(dJM)) and the release (cfM(dJI), which ends
+    * it: not overridden). Where the mouse is, in the bar: where it was pressed (ODA(), the y dve.IwV gave)
+    * plus how far it has moved down since (OzW()).
+    *
+    * 0.2.0-dev.22: jC_() says true. The window (dpl) hands a tracker the moves only if it does
+    * ("E3 != null && E3.jC_()", read in its bytecode; drX's own says false), so up to dev.21 the press set the
+    * volume and the drag did nothing ("volume control is still not working.. check bitwigs one?": Bitwig's
+    * own, avf, says true there).
     */
+   private static final class VolumeDrag extends drX {
+      private final java.util.function.DoubleConsumer to;             // takes the height in the bar
+
+      VolumeDrag(java.util.function.DoubleConsumer to) {
+         super();
+         this.to = to;
+      }
+
+      @Override
+      public boolean jC_() {                                           // the moves, too, are this tracker's
+         return true;
+      }
+
+      @Override
+      public void cfM(dJH press) {
+         try {
+            to.accept(ODA());
+         } catch (Throwable t) {
+            ProjectPreview.once("a press on the volume bar", t);
+         }
+      }
+
+      @Override
+      public void cfM(dJM move) {
+         try {
+            to.accept(ODA() + OzW());
+         } catch (Throwable t) {
+            ProjectPreview.once("dragging the volume bar", t);
+         }
+      }
+   }
+
    /**
     * A take's star in its box, drawn STAR_LIFT px higher so the icon sits on the date's line. Only the drawing
     * moves (each child is drawn under the shift its parent sets): the box keeps its size and place, so the
@@ -612,6 +1389,40 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
                   ProjectPreview.once("lifting a star (restoring)", t);
                }
             }
+         }
+      }
+   }
+
+   /**
+    * A take's name with an orange dot before it (0.2.0-dev.11: "highlight secondary project tracks with
+    * orange dot next to filename"): a take from one of the project's other folders, not its own
+    * master-recordings. The name, moved right by the dot's room; the dot (the theme's accent, Bitwig's
+    * orange) painted in that room, on the middle of the name's height. As tall as the name alone.
+    */
+   private static final class Dotted extends dWb {
+      private static final long SIZE = 6;        // the dot's width and height
+      private static final long ROOM = 10;       // from the box's left to the name
+
+      Dotted(dve name) {
+         super();
+         FzB(IBe.MRY);                                                 // a column: the name, filling it
+         H_();
+         HL(dnF.cfM(name, (int) ROOM, 0, 0, 0));
+      }
+
+      @Override
+      public void cfM(SYo g) {
+         super.cfM(g);                                                 // the name
+         try {
+            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
+            double size = SIZE * u;
+            double y = Math.round((yiX() - size) / 2);
+            iok dot = Panel.colour(this, "Accent (default)");
+            if (dot != null) {
+               xWe.cfM(g, u, 0, y, size, size, dot, dot, (int) Math.round(size / 2));
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("a take's dot", t);
          }
       }
    }
@@ -724,6 +1535,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
+   /**
+    * One take's row, of fixed size. Right-clicked anywhere on it, it offers Rename…: Bitwig makes the menu
+    * for the widget under the mouse, then asks each widget above it that says it has a menu (ja_) to add
+    * to it (cfM(menu, event)); the menu shows if anything was added.
+    */
    private final class TakeRow extends dWb {
       private final Recordings.Take take;
 
@@ -836,7 +1652,8 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
                return "Another take has that name.";                   // the prompt stays open
             }
             letGo(old);
-            ProjectPreview.files(() -> move(old, target));
+            boolean own = take.own;
+            ProjectPreview.files(() -> move(old, target, own));
             return null;
          });
       } catch (Throwable t) {
@@ -854,21 +1671,22 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       try {
          File file = take.file;
          boolean starred = take.favourite;
+         boolean own = take.own;
          letGo(file);
-         ProjectPreview.trashing(() -> trash(file, starred));
+         ProjectPreview.trashing(() -> trash(file, starred, own));
       } catch (Throwable t) {
          ProjectPreview.once("deleting a take", t);
       }
    }
 
-   private void trash(File file, boolean starred) {
+   private void trash(File file, boolean starred, boolean own) {
       try {
          Recordings.trash(file);
          ProjectPreview.log("take moved to the Trash: " + file.getName(), null);
          ProjectPreview.files(() -> {
             if (starred) {
                try {
-                  Recordings.star(file, false);                        // off favourites.txt
+                  Recordings.star(file, false, own);                   // off favourites.txt (or the settings)
                } catch (Throwable t) {
                   ProjectPreview.log("couldn't take the star of " + file.getName() + " off", t);
                }
@@ -891,8 +1709,9 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     */
    private boolean taken(File target, File old) {
       for (Recordings.Take other : takes) {
-         if (!other.file.equals(old) && Recordings.stem(other.file.getName())
-               .equalsIgnoreCase(Recordings.stem(target.getName()))) {   // "Take.mp3" beside "Take.wav": one name
+         if (!other.file.equals(old) && java.util.Objects.equals(other.file.getParentFile(), target.getParentFile())
+               && Recordings.stem(other.file.getName())                // (in its own folder: another folder's take
+               .equalsIgnoreCase(Recordings.stem(target.getName()))) {   // may share it) "Take.mp3" beside "Take.wav": one name
             return true;
          }
       }
@@ -905,6 +1724,9 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       try {
          if (Player.isPlaying(take)) {
             Player.stop();
+         }
+         if (lit != null && lit.file.equals(take)) {
+            unlight();                                                 // the newest is shown again once listed
          }
          if (bitwig != null && alive(playerProject) && (path.equals(loaded)
                || bitwig instanceof com.bitwig.flt.document.core.master.file_preview.MVg p && path.equals(p.MIO()))) {
@@ -928,7 +1750,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     * Renames a take's file (on the files thread). A change of case only goes by a passing name (a disk that
     * doesn't tell case apart sees one file, and a move to itself does nothing). Never over another file.
     */
-   private void move(File old, File target) {
+   private void move(File old, File target, boolean own) {
       try {
          java.nio.file.Path from = old.toPath();
          java.nio.file.Path to = target.toPath();
@@ -946,7 +1768,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          }
          ProjectPreview.log("take renamed: " + old.getName() + " -> " + target.getName(), null);
          try {
-            Recordings.renamed(old, target);                           // its star goes with it
+            Recordings.renamed(old, target, own);                      // its star goes with it
          } catch (Throwable t) {
             ProjectPreview.log("couldn't move the star of " + old.getName() + " to its new name", t);
          }
@@ -995,6 +1817,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     * wheel or the bar shows the rest.
     */
    private final class TakeArea extends dWb {
+      /** Its sizes asked again (another number of takes in sight), and a layout (dve.iQ_). */
+      void again() {
+         iQ_();
+      }
+
       TakeArea() {
          super();
          FzB(IBe.MRY);                                                 // a column
@@ -1007,27 +1834,27 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       @Override
       public tfK mL_() {
          try {
-            return new tfK(0, eLY(TAKE_HEIGHT * SHOWN));
+            return new tfK(0, eLY(listTall()));
          } catch (Throwable t) {
-            return new tfK(0, TAKE_HEIGHT * SHOWN);
+            return new tfK(0, TAKE_HEIGHT);
          }
       }
 
       @Override
       public tfK iH_() {
          try {
-            return new tfK(eLY(listWidth()), eLY(TAKE_HEIGHT * SHOWN));
+            return new tfK(eLY(listWidth()), eLY(listTall()));
          } catch (Throwable t) {
-            return new tfK(listWidth(), TAKE_HEIGHT * SHOWN);
+            return new tfK(listWidth(), TAKE_HEIGHT);
          }
       }
 
       @Override
       public tfK nj_() {
          try {
-            return new tfK(Long.MAX_VALUE, eLY(TAKE_HEIGHT * SHOWN));    // never taller: no part of a sixth take
-         } catch (Throwable t) {
-            return new tfK(Long.MAX_VALUE, TAKE_HEIGHT * SHOWN);
+            return new tfK(Long.MAX_VALUE, eLY(listTall()));            // never taller: no part of one more take
+         } catch (Throwable t) {                                       // (a compact card: the height it has)
+            return new tfK(Long.MAX_VALUE, TAKE_HEIGHT);
          }
       }
    }
@@ -1083,10 +1910,10 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
 
    /** Whether this take is the one playing, on whichever player. */
    private boolean playing(Recordings.Take take) {
-      if (bitwig != null) {
-         return take.file.getPath().equals(loaded) && bitwig.tp2();
+      if (Player.isPlaying(take.file)) {
+         return true;
       }
-      return Player.isPlaying(take.file);
+      return bitwig != null && take.file.getPath().equals(loaded) && bitwig.tp2();
    }
 
    /**
@@ -1098,6 +1925,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          return;
       }
       relooking = true;
+      sourcesSeen = Sources.version();
       ProjectPreview.background(() -> {
          List<Recordings.Take> found = null;
          try {
@@ -1115,23 +1943,54 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    private void looked(List<Recordings.Take> found) {
       relooking = false;
       try {
-         if (found == null || looked && same(found, takes)) {
-            return;                                                    // as they were: the rows stay
+         if (found == null) {
+            return;
          }
+         if (looked && same(found, takes)) {                           // as they were: the rows stay. 0.2.0-dev.42:
+            refresh();                                                 // but the header may not (the Record-to
+            return;                                                    // folder or the folders changed: one tab or
+         }                                                             // two, which one; "all hidden"): refresh
+                                                                       // makes it again only if it differs
          boolean newer = !found.isEmpty() && (takes.isEmpty() || !found.get(0).file.equals(takes.get(0).file));
          boolean changed = loaded != null && writtenSince(found);
+         boolean another = !looked || found.size() != takes.size();
          takes = found;
          looked = true;
+         remembered = false;
+         remember();                                                   // dev.42: for the project's next card
+         if (another && counted != null) {
+            try {
+               counted.run();                                          // the fold fits the cards to the takes
+            } catch (Throwable t) {
+               ProjectPreview.once("telling the fold how many takes there are", t);
+            }
+         }
          if (newer && scroller != null) {
             scroller.toStart();                                        // the new take, at the top
          }
          boolean made = false;
-         if (onScreen && bitwig == null && !makeFailed && !takes.isEmpty() && document() != null) {
+         if (lit != null) {                                            // the take in the light strip, as now
+            Recordings.Take now = null;                                // listed
+            for (Recordings.Take take : takes) {
+               if (take.file.equals(lit.file)) {
+                  now = take;
+                  break;
+               }
+            }
+            if (now == null || now.sound == null) {
+               unlight();                                              // renamed, deleted, or its folder hidden
+            } else if (!now.version().equals(litVersion)) {
+               light(now);                                             // written to since: its waveform again
+            } else {
+               lit = now;
+            }
+         }
+         if (onScreen && bitwig == null && !makeFailed && bitwigFirst() && document() != null) {
             makePlayer();                                              // the strip comes with the first rows
             made = bitwig != null;
          }
          refresh();
-         if (newer || made || changed || loaded == null) {
+         if (newer || made || changed || loaded == null && lit == null) {
             preload();                                                 // a new take, a new strip, or one written to
          }
       } catch (Throwable t) {
@@ -1172,6 +2031,18 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             notice("Still recording");                                // can't open it (Recordings.written); in
                                                                        // the header's room (dev.23's was cut off)
             return;
+         }
+         if (take.sound != null) {                                     // one the mod reads itself: its own player,
+            if (Player.isPlaying(take.file)) {                         // at once (0.2.0-dev.13)
+               Player.stop();
+               refresh();
+            } else {
+               playLight(take, 0);
+            }
+            return;
+         }
+         if (lit != null) {
+            unlight();                                                 // Bitwig's strip shows this one
          }
          checkPlayer();
          if (bitwig == null) {
@@ -1218,12 +2089,29 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
     */
    private void cue(Recordings.Take take) {
       try {
-         if (L_()) {
-            return;                                                    // disposed: replaced by a newer card
-         }
-         if (!take.written) {
+         if (L_() || compact) {
+            return;                                                    // disposed: replaced by a newer card; or
+         }                                                             // compact: no strip in sight to load it into
+         if (!take.written) {                                          // (and loading another stops the one playing)
             notice("Still recording");
             return;
+         }
+         if (take.sound != null) {                                     // one the mod reads itself: its waveform
+            if (lit != null && lit.file.equals(take.file) && take.version().equals(litVersion)) {
+               return;                                                 // in the strip, as it is now
+            }
+            if (Follow.on()) {                                         // the strip's speaker: it plays, too
+               playLight(take, 0);
+               return;
+            }
+            stopBitwig();                                              // as loading another into Bitwig's does
+            Player.stop();
+            light(take);
+            refresh();
+            return;
+         }
+         if (lit != null) {
+            unlight();                                                 // Bitwig's strip shows this one
          }
          checkPlayer();
          if (bitwig == null) {
@@ -1254,10 +2142,98 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
    /** The magnifier beside the label: the master-recordings folder opened in Finder (off the UI thread). */
    private void openRecordings() {
       try {
-         File folder = new File(project.getParentFile(), "master-recordings");
-         ProjectPreview.background(() -> Panel.openFolder(folder));
+         File folder = new File(project.getParentFile(), "master-recordings");   // (the magnifier shows only
+         ProjectPreview.background(() -> Panel.openFolder(folder));    // without the two tabs: the project's own)
       } catch (Throwable t) {
          ProjectPreview.once("opening the master recordings", t);
+      }
+   }
+
+   /**
+    * Whether the header is two tabs, "Master recordings" and "User" (0.2.0-dev.26: "when you [add] a second
+    * recording location, split the header into two cards, master and user, put the right files in the right
+    * places"): the project has another folder shown, or records to one, or a take from one is listed.
+    */
+   private boolean split() {
+      try {
+         for (Recordings.Take take : takes) {
+            if (!take.own) {
+               return true;
+            }
+         }
+         if (Sources.recordTo(project) != null) {
+            return true;
+         }
+         File mine = Sources.own(project).getAbsoluteFile();
+         for (File folder : Sources.of(project)) {
+            if (!folder.getAbsoluteFile().equals(mine)) {
+               return true;
+            }
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the takes' two tabs", t);
+      }
+      return false;
+   }
+
+   /** The tab in sight when there are two: the one clicked; until one is, where the project records to. */
+   private boolean user() {
+      try {
+         return userTab != null ? userTab : Sources.recordTo(project) != null;
+      } catch (Throwable t) {
+         ProjectPreview.once("the takes' tab", t);
+         return false;
+      }
+   }
+
+   private void tab(boolean user) {
+      try {
+         userTab = user;
+         remember();                                                   // dev.42: for the project's next card
+         refresh();
+         if (takeArea != null) {
+            takeArea.again();
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("a takes tab clicked", t);
+      }
+   }
+
+   private static final String DATES_KEY = "takes.dates.hidden";
+   private static volatile Boolean datesHidden;                        // null: not read yet
+
+   /**
+    * "Hide recording dates" in the gear's panel (0.2.0-dev.28: "also to this menu show hide recording dates";
+    * his choice: the rows keep their two lines, only the date and time go). One setting for every project,
+    * kept in the mod's settings.
+    */
+   static boolean datesHidden() {
+      Boolean known = datesHidden;
+      if (known != null) {
+         return known;
+      }
+      boolean read = false;
+      try {
+         bml.api.Settings kept = Fold.store();
+         if (kept != null) {
+            read = kept.getBoolean(DATES_KEY, false);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("reading whether the takes' dates are hidden", t);
+      }
+      datesHidden = read;
+      return read;
+   }
+
+   static void datesHidden(boolean now) {
+      datesHidden = now;
+      try {
+         bml.api.Settings kept = Fold.store();
+         if (kept != null) {
+            kept.putBoolean(DATES_KEY, now);
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("keeping whether the takes' dates are hidden", t);
       }
    }
 
@@ -1267,27 +2243,82 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          if (L_()) {
             return;                                                    // disposed: replaced by a newer card
          }
+         boolean split = split(), user = split && user();
+         datesSeen = datesHidden();
+         List<Recordings.Take> all = takes, takes = all;                // the tab's takes, when there are two tabs
+         if (split) {
+            takes = new ArrayList<>();
+            for (Recordings.Take take : all) {
+               if (take.own != user) {
+                  takes.add(take);
+               }
+            }
+         }
          int n = takes.size();
+         // 0.2.0-dev.42: made again only when what it shows has changed. A click on a take's icon ran this two
+         // or three times (the click, the player's "ended", the next tick), each making every row anew. What
+         // the header and the rows are made from: the takes (the list itself: it is never changed in place,
+         // and a look that finds any change brings a new list of new takes, which the rows' clicks hold),
+         // the tabs, the dates hidden or not, a notice, whether the takes are known yet ("…"), the folders
+         // (the words of an empty list), and which rows show the stop icon. Not skipped until the stars
+         // have their colour (they get it only once the card is in a window). In doubt, made again.
+         StringBuilder stops = new StringBuilder();
+         for (int i = 0; i < n; i++) {
+            if (playing(takes.get(i))) {
+               stops.append(i).append(' ');
+            }
+         }
+         String playingNow = stops.toString();
+         boolean known = looked || remembered;
+         int sources = Sources.version();
+         if (built && builtTinted && all == builtAll && split == builtSplit && user == builtUser
+               && datesSeen == builtDates && known == builtKnown && sources == builtSources
+               && java.util.Objects.equals(notice, builtNotice) && playingNow.equals(builtPlaying)) {
+            if (lightStrip != null) {
+               lightStrip.follow();                                    // its icon, as before
+            }
+            return;
+         }
+         built = false;                                                // (a fault half way: made again next time)
          String text = notice != null ? notice : "Master recordings";  // a notice for a few seconds (see tick)
          dWb top = dWb.IwV(4);                                         // a row: the label, the magnifier (dev.24)
          dWb label = dWb.UNj(0);                                       // the label at the top, at its own height,
-         label.HL(Panel.label(text));                                  // ... as before (in line with the other
+         if (split && notice == null) {                                // two tabs: the one in sight is bright
+            label.HL(new Panel.Tab("Master recordings", !user, () -> tab(false), true, 1));   // dev.29: the tab
+                                                                       // in sight underlined, as the band's tabs
+         } else {
+            label.HL(Panel.label(text));                               // ... as before (in line with the other
+         }
          label.JJY();                                                  // cards' labels)
          top.HL(label);
-         if (n > 0) {                                                  // takes listed: the folder is there
+         if (n > 0 && !split) {                                        // takes listed: the folder is there (with
+                                                                       // two tabs, dev.29: on each folder's heading)
             dAa reveal = dAa.mtS();
             reveal.TMF("search.svg");                                  // the magnifier, as beside the project's name
             reveal.Hnt(this::openRecordings);
             reveal.tp2(HOVER);
             top.HL(new Panel.Middle(new Panel.Box(reveal, 16, 16), HEADER_HEIGHT));   // the whole icon
          }
+         if (split && notice == null) {
+            dWb second = dWb.UNj(0);
+            second.HL(new Panel.Tab("Custom", user, () -> tab(true), true, 1));   // dev.29: "Custom" ("User" in
+            second.JJY();                                               // dev.26 to dev.28)
+            top.Hnt(14);
+            top.HL(second);
+         }
          top.JJY();
          header.cfM(top);
          dWb rows = dWb.UNj(0);                                        // a column of all the takes (it scrolls)
          List<Object[]> stars = new ArrayList<>();                     // {star, starred}: tinted once shown
          if (n == 0) {
-            rows.HL(dnF.cfM(Panel.small(looked ? "None yet: record one with REC." : "…"), 0, 0, 4, 0));
+            boolean none = !Sources.ownShown(project) && Sources.of(project).isEmpty();   // every source is hidden
+            rows.HL(dnF.cfM(Panel.small(!known ? "…" : none ? "All hidden: see the gear's panel."
+                  : user ? "None in the custom folders yet." : split && !Sources.ownShown(project)
+                  ? "Hidden: see the gear's panel." : compact ? "None yet." : "None yet: record one with REC."),
+                  0, 0, 4, 0));                                        // (a compact card has no record bar)
          }
+         // dev.33 ("remove this, magnifiers should be in settings"): no folder headings in the list (the two
+         // tabs say which takes these are; each folder's magnifier is in the gear's panel).
          for (int i = 0; i < n; i++) {
             Recordings.Take take = takes.get(i);
             dAa play = dAa.mtS();
@@ -1300,12 +2331,17 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             star.tp2(HOVER);
             stars.add(new Object[] {star, take.favourite});
             dWb below = dWb.IwV(6);                                    // a row: when, ... length, the star
-            below.HL(Panel.small(take.when));
+            if (!datesSeen) {                                          // dev.28: "Hide recording dates" leaves the
+               below.HL(Panel.small(take.when));                       // line, with the length and the star
+            }
             below.JJY();                                               // the length and star at the right
             below.HL(Panel.small(take.length()));
             below.HL(new StarBox(star));                               // on the date's line
             dWb lines = dWb.UNj(1);                                    // a column: the name, then that row
             dve name = Panel.text(take.name);                          // cut with an ellipsis when too long
+            if (!take.own) {                                           // from one of the project's other folders:
+               name = new Dotted(name);                                // an orange dot before its name
+            }
             lines.HL(name);
             lines.HL(below);
             dWb row = dWb.IwV((int) PLAY_GAP);                         // a row: icon, the lines
@@ -1314,7 +2350,19 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             rows.HL(new TakeRow(take, dnF.cfM(row, 0, (int) STAR_ROOM, 0, 0)));   // each take as tall; right-click: Rename…
          }
          list.cfM(rows);
-         tint(stars);
+         builtTinted = tint(stars);
+         builtAll = all;
+         builtSplit = split;
+         builtUser = user;
+         builtDates = datesSeen;
+         builtKnown = known;
+         builtSources = sources;
+         builtNotice = notice;
+         builtPlaying = playingNow;
+         built = true;
+         if (lightStrip != null) {
+            lightStrip.follow();                                       // its icon, as the rows' icons
+         }
       } catch (Throwable t) {
          ProjectPreview.once("the takes list", t);
       }
@@ -1329,7 +2377,7 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
          boolean on = !take.favourite;
          ProjectPreview.files(() -> {
             try {
-               Recordings.star(take.file, on);
+               Recordings.star(take.file, on, take.own);
             } catch (Throwable t) {
                ProjectPreview.log("couldn't " + (on ? "star " : "unstar ") + take.file, t);
                ProjectPreview.ui(() -> notice("Couldn't " + (on ? "star" : "unstar") + ": see Bitwig's log"));
@@ -1341,8 +2389,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
    }
 
-   /** The stars, once shown: the accent for a starred take, grey for the others (as the record icon). */
-   private void tint(List<Object[]> stars) {
+   /**
+    * The stars, once shown: the accent for a starred take, grey for the others (as the record icon). Whether
+    * they got their colour (dev.42): only from a card that is on the screen is it sure to be the window's.
+    */
+   private boolean tint(List<Object[]> stars) {
       try {
          eff colours = jl_().BAa();
          eeY accent = colours.cfM("Accent (default)");
@@ -1350,8 +2401,10 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
             boolean starred = (Boolean) s[1];
             ((dAa) s[0]).VpW().setValue(starred && accent != null ? accent : colours.Dah());   // icon_color_style
          }
+         return onScreen;
       } catch (Throwable t) {
          ProjectPreview.once("the stars' colour", t);
+         return false;
       }
    }
 
@@ -1373,6 +2426,9 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       }
       ProjectPreview.ui(() -> dropPlayer("the card went off the screen"));   // and lets it go, while its project is open
       try {
+         if (resizing()) {
+            return;                                                    // dev.34: the view changed size; it plays on
+         }
          for (Recordings.Take take : takes) {
             if (Player.isPlaying(take.file)) {
                Player.stop();
@@ -1381,6 +2437,78 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       } catch (Throwable t) {
          ProjectPreview.once("stopping the preview", t);
       }
+   }
+
+   private static volatile long resizedAt;                             // System.nanoTime() of the last size change
+
+   /**
+    * 0.2.0-dev.34 ("the audio playing from the preview cuts off if you change the size, would be nice if it
+    * didn't"): the panel says its boxes or arrangement are changing size (a fold arrow, a view picked in the
+    * gear's panel). A takes card taken off the screen within the next second, with the boxes still in sight,
+    * was swapped for its other form (expanded / compact) or laid out again: the mod's own player plays on,
+    * and the new card shows the take. (Bitwig's own player, for takes the mod doesn't read itself, still
+    * stops: its strip goes with the card.)
+    */
+   static void resizing(boolean now) {
+      resizedAt = now ? System.nanoTime() : 0;
+      if (now) {
+         try {
+            Recorder.later(STRAY_MS, TakesCard::stray);                // dev.42: and a look, once it is over
+         } catch (Throwable t) {
+            ProjectPreview.once("asking for a look at what plays after a size change", t);
+         }
+      }
+   }
+
+   private static final long STRAY_MS = 1200;                          // a little after the "plays on" second
+
+   /**
+    * 0.2.0-dev.42, on the UI thread, a little after a size change's "plays on" second: if the mod's own
+    * player still plays a file that no takes card in sight lists, it is stopped. The second lets a card
+    * leave the screen without stopping its take, because a new card is to take it over; when none did (the
+    * Dashboard closed in that second, another project came up), nothing in sight could stop it any more.
+    */
+   private static void stray() {
+      try {
+         File playing = Player.playing();
+         if (playing == null) {
+            return;
+         }
+         List<TakesCard> cards = new ArrayList<>();
+         synchronized (LIVE) {
+            for (WeakReference<TakesCard> ref : LIVE) {
+               TakesCard card = ref.get();
+               if (card != null) {
+                  cards.add(card);
+               }
+            }
+         }
+         for (TakesCard card : cards) {
+            if (card.onScreen && !card.L_() && card.lists(playing)) {
+               return;                                                 // in sight, with its stop icon
+            }
+         }
+         Player.stop();
+         ProjectPreview.log("stopped a take that played on with no takes card in sight: " + playing.getName(), null);
+      } catch (Throwable t) {
+         ProjectPreview.once("looking at what plays after a size change", t);
+      }
+   }
+
+   /** Whether the card lists that file as one of its takes. */
+   private boolean lists(File file) {
+      for (Recordings.Take take : takes) {
+         if (take.file.equals(file)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean resizing() {
+      long at = resizedAt;
+      return at != 0 && System.nanoTime() - at < 1_000_000_000L
+            && !(Fold.CARDS.folded() && (Fold.CARDS.mode() == Fold.Mode.HIDE || Fold.CARDS.mode() == Fold.Mode.TITLE));
    }
 
    @Override

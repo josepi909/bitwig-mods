@@ -6,6 +6,7 @@ import bitwig.obf.dSX;                                                  // a vie
 import bitwig.obf.dTA;                                                  // a viewport: what a scroll view scrolls
 import bitwig.obf.dTc;                                                  // a scroll bar, as a scroll view holds it
 import bitwig.obf.dve;                                                  // a widget
+import bitwig.obf.eeY;                                                  // a theme colour
 import com.bitwig.base.geom.IBe;                                        // a direction: across or down
 import com.bitwig.base.geom.tfK;                                        // a size: width, height
 
@@ -109,7 +110,11 @@ final class Scrolling {
          try {
             dSX down = viewport == null ? null : viewport.xlY();      // the up-and-down position
             if (down != null) {
-               down.MRY(down.PD3());                                   // its least
+               // 0.2.0-dev.42: 0 is the top. PD3() is the height in sight, not the least position (read in the
+               // bytecode: dSX.MRY(long) keeps the position between 0 and Esj() - PD3(), the content's height
+               // less what shows; dSX.UNj(), Bitwig's own "to the end", goes to Esj() - PD3()), so up to dev.41
+               // a new take scrolled the list one page down. As Project Browser's Scrolling has it.
+               down.MRY(0L);
             }
          } catch (Throwable t) {
             ProjectPreview.once("scrolling a list to the top", t);
@@ -121,7 +126,8 @@ final class Scrolling {
          try {
             dSX down = viewport == null ? null : viewport.xlY();
             if (down != null) {
-               down.MRY(down.Esj());                                   // its most
+               down.MRY(down.Esj());                                   // the content's height: past the most,
+                                                                       // which MRY brings back to it (Esj - PD3)
             }
          } catch (Throwable t) {
             ProjectPreview.once("scrolling a list to the bottom", t);
@@ -134,6 +140,16 @@ final class Scrolling {
       try {
          dTA viewport = dTA.FzB(content);                              // the viewport, the content in it
          viewport.eLY(false);                                          // no sideways scrolling: as wide as the room
+         try {
+            // 0.2.0-dev.8: no dark fade at an edge with more to scroll to ("remove this shading/gradient
+            // please": the tasks' and the takes' last rows in sight were dimmed). Bitwig's viewport paints it
+            // (dTA.cfM(SYo, Jkg, int), 16 px) in the colour dTA.cfM(eeY) sets (the theme's eff.emh() from its
+            // constructor), and paints none for null: the paint's first lines are "no colour: return". Nothing
+            // else reads that colour. As Project Browser's lists since its dev.23.
+            viewport.cfM((eeY) null);
+         } catch (Throwable t) {
+            ProjectPreview.once("a scroll view without its fade", t);
+         }
          return new View(viewport);
       } catch (Throwable t) {
          ProjectPreview.once("a scroll view", t);
