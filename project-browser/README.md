@@ -15,7 +15,7 @@ recordings. Click a project or a version in the Browser and the preview shows it
 recordings and artwork you see in the Browser are the ones you set in Project Preview. See
 [Working with Project Preview](#working-with-project-preview).
 
-![Project Browser's page on the Dashboard: the filters, sorting and folders at the left, the list of projects with artwork, stars, colours and dates, and Project Preview at the bottom showing the selected project](images/browser.png)
+![Project Browser's page on the Dashboard: the filters, sorting and folders at the left, the list of projects with artwork, stars and colours, and Project Preview at the bottom showing the selected project](images/browser.png)
 
 ## What's new in 0.2.1
 
@@ -125,7 +125,7 @@ you pick is remembered.
 
 **Everything showing**: artwork, version count, stars, colours, and the date as days ago.
 
-![The list with everything showing: artwork, version counts, stars, colour circles and days ago](images/browser.png)
+![The list with everything showing: artwork, version counts, stars, colour circles and days ago](images/view-everything.png)
 
 **Names and dates only**: a plain list, like Bitwig's own.
 
