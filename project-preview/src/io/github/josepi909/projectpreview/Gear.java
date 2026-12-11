@@ -61,7 +61,8 @@ final class Gear extends dWb {
       FzB(IBe.MRY);                                                    // a column
       H_();
       dAa button = dAa.mtS();
-      button.TMF("settings.svg");                                      // Bitwig's own gear
+      button.TMF("action/setup.svg");                                  // Bitwig's own gear (0.2.1-dev.2; up to
+                                                                       // dev.1 settings.svg, which draws sliders)
       button.Hnt(this::clicked);
       button.tp2(Panel.ICON_HOVER);                                    // an icon button: no button background
       try {
@@ -299,10 +300,11 @@ final class Gear extends dWb {
                   ProjectPreview.log(on ? "a recordings folder hidden" : "a recordings folder shown", null);
                }), reveal(folder)), 1.0f);
                row.HL(new Panel.Tab("Remove", false, does("removing a recordings folder", () -> {
-                  File to = Sources.recordTo(project);                 // dev.30: the folder recorded to, removed:
-                  if (to != null && to.getAbsoluteFile().equals(folder.getAbsoluteFile())) {
-                     Sources.recordTo(project, null);                  // Bitwig's own folder again
-                     ProjectPreview.log("this project records to Bitwig's own folder again", null);
+                  String to = Sources.recordToChoice(project);         // dev.30: the folder recorded to, removed:
+                  if (to != null && !to.equalsIgnoreCase(Sources.THIS_PROJECT)   // the default again (0.2.1: the
+                        && new File(to).getAbsoluteFile().equals(folder.getAbsoluteFile())) {   // project's own pick)
+                     Sources.recordTo(project, null);
+                     ProjectPreview.log("this project records to the default folder again", null);
                   }
                   Sources.remove(project, folder);                     // off the list; its files aren't touched
                   ProjectPreview.log("a recordings folder taken off the list", null);
@@ -316,33 +318,56 @@ final class Gear extends dWb {
          }
          all.Hnt(6);
          all.HL(heading("Record to"));                                 // 0.2.0-dev.24: where this project's new
-         if (project == null) {                                        // takes go (see Sources.recordTo)
+         recordAll(all);                                               // takes go (see Sources.recordTo); 0.2.1:
+         if (project == null) {                                        // first the override for all (RecordAll)
             all.HL(Panel.small("Select a project to pick where it records."));
          } else {
             // 0.2.0-dev.25 ("recording part needs work.. make the destination a tick box.. only one permitted of
             // course"; in dev.24 the folder's name with two buttons beside it, the second cut off at the panel's
             // edge): a tick box for Bitwig's own folder and one for each folder of the project's list, one of
-            // them ticked. A click on another moves the tick; on the ticked folder, back to Bitwig's own.
-            File to = Sources.recordTo(project);
-            all.HL(tick(BITWIGS, to == null, does("recording to Bitwig's folder", () -> {
-               if (to != null) {
-                  Sources.recordTo(project, null);
-                  ProjectPreview.log("this project records to Bitwig's own folder again", null);
-               }
-            })));
+            // them ticked. A click on another moves the tick; on the ticked folder, back to the default.
+            // 0.2.1-dev.1: while the override is on, "Default (<its folder>)" first (no folder picked for the
+            // project), then "This project (Bitwig's own folder)", kept as the project's own choice.
+            String choice = Sources.recordToChoice(project);
+            boolean mine = Sources.THIS_PROJECT.equalsIgnoreCase(choice);
+            File picked = choice == null || mine ? null : new File(choice);
+            if (RecordAll.on()) {
+               all.HL(tick("Default (" + RecordAll.label(RecordAll.folder()) + ")", choice == null,
+                     does("recording to the default folder", () -> {
+                        if (choice != null) {
+                           Sources.recordTo(project, null);
+                           ProjectPreview.log("this project records to the default folder again ("
+                                 + RecordAll.describe() + ")", null);
+                        }
+                     })));
+               all.HL(tick(BITWIGS, mine, does("recording to Bitwig's folder", () -> {
+                  if (!mine) {
+                     Sources.recordToOwn(project);
+                     ProjectPreview.log("this project records to Bitwig's own folder (override passed by)", null);
+                  }
+               })));
+            } else {
+               File to = Sources.recordTo(project);
+               all.HL(tick(BITWIGS, to == null, does("recording to Bitwig's folder", () -> {
+                  if (to != null) {
+                     Sources.recordTo(project, null);
+                     ProjectPreview.log("this project records to Bitwig's own folder again", null);
+                  }
+               })));
+            }
             java.util.List<File> places = new java.util.ArrayList<>(Sources.folders(project));
-            if (to != null && !places.contains(to)) {
-               places.add(to);                                         // picked, and since taken off the list
+            if (picked != null && !places.contains(picked)) {
+               places.add(picked);                                     // picked, and since taken off the list
             }
             for (File folder : places) {
-               boolean on = to != null && folder.getAbsoluteFile().equals(to.getAbsoluteFile());
+               boolean on = picked != null && folder.getAbsoluteFile().equals(picked.getAbsoluteFile());
                all.HL(tick(name(folder), on, does("the folder to record to", () -> {
                   if (!on) {                                           // dev.30: a folder recorded to is on the
                      Sources.add(project, folder);                     // "Recordings from" list, and shown
                      Sources.show(project, folder, true);
                   }
                   Sources.recordTo(project, on ? null : folder);
-                  ProjectPreview.log(on ? "this project records to Bitwig's own folder again"
+                  ProjectPreview.log(on ? "this project records to the default folder again"
                         : "this project records to " + folder, null);
                })));
             }
@@ -583,6 +608,98 @@ final class Gear extends dWb {
 
    /** What "Record to" shows with no folder picked: Bitwig's own place. */
    private static final String BITWIGS = "This project (Bitwig's own folder)";
+
+   private static final long INDENT = 22;        // a tick box and its gap: a line under its words starts here
+
+   /** A widget moved right to start under a tick box's words. */
+   private static dve indented(dve inner) {
+      dWb row = dWb.IwV(0);
+      row.Hnt(INDENT);
+      row.cfM(inner, 1.0f);
+      return row;
+   }
+
+   /**
+    * The override for all projects at the top of "Record to" (0.2.1-dev.1, asked as: "override default
+    * project recorder location ( this apply to all projects)"; see RecordAll). Ticked with no folder picked
+    * yet: the folder dialog, ticked once a folder is chosen. While on: the folder's name, its magnifier and
+    * "Change", then "A folder for each project" ("create options for subfodlers on off").
+    */
+   private void recordAll(dWb all) {
+      try {
+         boolean on = RecordAll.on();
+         File chosen = RecordAll.chosen();
+         Runnable click = on ? does("the override of the recorder's folder", () -> {
+            RecordAll.ticked(false);
+            ProjectPreview.log("the recorder's folder override off", null);
+         }) : chosen == null ? this::allFolder : does("the override of the recorder's folder", () -> {
+            RecordAll.ticked(true);
+            ProjectPreview.log("the recorder's folder override on: " + RecordAll.describe(), null);
+         });
+         all.HL(tick("Override default project recorder location", on, click));
+         all.HL(indented(Panel.small("(this applies to all projects)")));
+         if (on) {
+            dWb where = dWb.IwV(6);                                    // its name and magnifier, "Change" at the right
+            where.HL(new Panel.Middle(Panel.small(RecordAll.label(chosen)), ROW));
+            where.HL(reveal(chosen));
+            where.JJY();
+            dWb row = dWb.IwV(8);
+            row.cfM(where, 1.0f);
+            row.HL(new Panel.Tab("Change", false, this::allFolder));
+            all.HL(indented(row));
+            boolean each = RecordAll.subfolders();
+            all.HL(indented(tick("A folder for each project", each, does("a folder for each project", () -> {
+               RecordAll.subfolders(!each);
+               ProjectPreview.log("the recorder's folder override: " + RecordAll.describe(), null);
+            }))));
+         }
+         all.Hnt(4);
+      } catch (Throwable t) {
+         ProjectPreview.once("the override of the recorder's folder in the panel", t);
+      }
+   }
+
+   /**
+    * The override's folder chosen (0.2.1-dev.1): the panel closes, then Bitwig's own folder dialog; the folder
+    * chosen is where every project records from then on (the override ticked), unless a project picked its own.
+    */
+   private void allFolder() {
+      try {
+         close();
+         if (choosing || L_()) {
+            return;
+         }
+         WzZ dialog = ACD();                                           // a dialog for this widget's window
+         dialog.cfM("Choose the folder every project's master recordings are saved to");
+         dialog.cfM(RKg.Hnt);                                          // folders only
+         File now = RecordAll.chosen();
+         File project = panel.shownProject();
+         File start = now != null && now.isDirectory() ? now : project == null ? null : project.getParentFile();
+         if (start != null && start.isDirectory()) {
+            dialog.Hnt(start);                                         // where it opens
+         }
+         dialog.cfM((com.bitwig.windowing_system.z2y) closed -> {      // on the UI thread, once it closes
+            choosing = false;
+            try {
+               if (!closed.fJR()) {                                     // not cancelled
+                  File folder = closed.hUR();                           // the folder chosen
+                  if (folder != null && folder.isDirectory()) {
+                     RecordAll.chosen(folder);
+                     RecordAll.ticked(true);
+                     ProjectPreview.log("the recorder's folder override on: " + RecordAll.describe(), null);
+                  }
+               }
+            } catch (Throwable t) {
+               ProjectPreview.once("the folder dialog's answer (all projects)", t);
+            }
+         });
+         choosing = true;
+         dialog.TtY();                                                 // show it (returns at once)
+      } catch (Throwable t) {
+         choosing = false;
+         ProjectPreview.once("choosing the folder all projects record to", t);
+      }
+   }
 
    /**
     * "Choose folder…" under "Record to" (0.2.0-dev.24): the panel closes, then Bitwig's own folder dialog; the

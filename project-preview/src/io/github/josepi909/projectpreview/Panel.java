@@ -801,7 +801,8 @@ final class Panel {
          }
          List<dAa> stars = new ArrayList<>();
          if (shownRating >= 0) {
-            dWb row = dWb.IwV(0);                                      // a row: five stars
+            dWb row = new StarsLine();                                 // a row: five stars (0.2.1-dev.2: it
+                                                                       // watches their file while on the screen)
             for (int i = 1; i <= 5; i++) {
                int n = i;
                dAa star = dAa.mtS();
@@ -827,6 +828,112 @@ final class Panel {
       } catch (Throwable t) {
          ProjectPreview.once("the tempo, key and stars under the name", t);
       }
+   }
+
+   /**
+    * 0.2.1-dev.2 (asked after Project Browser's menu stars: "the preview card below take a long time to
+    * update"): the shown project's stars were read only when a project was chosen, so stars written by
+    * something else (Project Browser's right-click menu, another computer's sync) showed only at the next
+    * click. Now the row of stars looks at the rating file twice a second while it is on the screen, as the
+    * tasks card looks at its list: its size and date first, read only when they changed (or for 3 s after a
+    * change, for disks that keep whole seconds), off the UI thread; shown if it differs.
+    */
+   private final class StarsLine extends dWb implements Recorder.OnScreen {
+      private volatile boolean onScreen;
+
+      StarsLine() {
+         super();
+         FzB(IBe.cfM);                                                 // a row, made as dWb.IwV(0) makes one
+         H_();
+         TMF(0);                                                       // no room between the stars
+         Recorder.follow(this, StarsLine::tick);                       // twice a second while on the screen
+      }
+
+      private void tick() {
+         try {
+            if (!L_()) {                                               // not disposed (replaced by a newer row)
+               lookAtRating();
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("looking at the stars' file", t);
+         }
+      }
+
+      @Override
+      public boolean onScreen() {
+         return onScreen;
+      }
+
+      @Override
+      public void iA_() {                                              // protected in Bitwig; public in the compile jar
+         onScreen = true;
+         try {
+            super.iA_();
+         } catch (Throwable t) {
+            ProjectPreview.once("the stars coming on the screen", t);
+         }
+      }
+
+      @Override
+      public void iB_() {
+         onScreen = false;
+         try {
+            super.iB_();
+         } catch (Throwable t) {
+            ProjectPreview.once("the stars going off the screen", t);
+         }
+      }
+   }
+
+   private boolean ratingLooking;                     // a look at the rating file under way (UI thread only)
+   private File ratingStampFor;                       // the project the stamp below is of
+   private String ratingStamp;                        // its rating file's size and date when last read
+
+   /** On the UI thread: the shown project's rating file looked at off it, its stars shown if they changed. */
+   private void lookAtRating() {
+      File file = showing;
+      if (file == null || shownRating < 0 || ratingLooking) {
+         return;
+      }
+      ratingLooking = true;
+      String before = file.equals(ratingStampFor) ? ratingStamp : null;
+      ProjectPreview.files(() -> {
+         int stars = -1;                                               // -1: not read (unchanged, or a fault)
+         String sized = null;
+         try {
+            File rating = Rating.fileFor(file);
+            long modified = rating.lastModified();                     // (0 for no file)
+            sized = rating.length() + ":" + modified;
+            if (!sized.equals(before) || Notes.waitingFile(rating)
+                  || Math.abs(System.currentTimeMillis() - modified) <= 3000) {
+               stars = Rating.read(file);                             // a text waiting to be written: that one
+            }
+         } catch (Throwable t) {
+            ProjectPreview.once("reading the stars' file", t);
+         } finally {
+            int read = stars;
+            String stamp = sized;
+            ProjectPreview.ui(() -> {
+               ratingLooking = false;
+               try {
+                  if (!file.equals(showing)) {
+                     return;                                           // another project shown meanwhile
+                  }
+                  if (stamp != null && read >= 0) {
+                     ratingStampFor = file;
+                     ratingStamp = stamp;
+                  }
+                  if (read >= 0 && shownRating >= 0 && read != shownRating) {
+                     ProjectPreview.log("stars of " + file.getName() + " changed in their file: " + shownRating
+                           + " -> " + read, null);
+                     displays(shownTempo, shownKey, read);
+                  }
+               } catch (Throwable t) {
+                  ProjectPreview.once("showing stars changed in their file", t);
+               }
+            });
+         }
+      });
    }
 
    /** A star clicked: the project rated so (the star it has already: no stars), saved beside it. */

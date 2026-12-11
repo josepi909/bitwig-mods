@@ -1,4 +1,4 @@
-# Project: Project Preview
+# Dashboard: Project Preview
 
 A mod for Bitwig Studio (through Patchbay). Click a project on the Dashboard and the bottom of the page
 shows what's in it, without opening it: its tempo and key, your rating, its arrangement and clip launcher at
@@ -7,7 +7,7 @@ delete and record.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. 0.2.0 is tested on macOS. It still needs testing on Windows and Linux (earlier
+**Mods → Add Mod…**. 0.2.1 is tested on macOS. It still needs testing on Windows and Linux (earlier
 versions ran on Windows): reports are very welcome.
 
 **Its companion:** [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme)
@@ -17,6 +17,16 @@ Preview. See
 [Working with Project Browser](#working-with-project-browser).
 
 ![Bitwig's Dashboard with the preview at the bottom: the project's artwork, name, tempo, key and rating; its notes and tasks; its recordings with the strip under them; and the arrangement band with its three tabs. Above it, Project Browser's list](images/dashboard.png)
+
+## What's new in 0.2.1
+
+- **One recordings folder for all your projects.** In the gear's panel, under Record to: **Override
+  default project recorder location**, with a folder for each project if you like. See
+  [One recordings folder for all your projects](#one-recordings-folder-for-all-your-projects).
+- **Stars stay in step.** Stars set somewhere else, such as Project Browser's right-click menu, show on
+  the preview within a second.
+- **Bitwig's own gear** on the settings button.
+- **A new name:** Dashboard: Project Preview. Patchbay lists it under Other.
 
 ## Contents
 
@@ -156,7 +166,7 @@ tall the preview is, in two rows: **Notes/Tasks** (the notes, the tasks and the 
 - **Hide recording dates** shows the takes' names without their dates.
 - **Help** opens a pop-out that explains each part of the preview, a tab for each.
 
-![The gear's panel: the views for Notes/Tasks and Arrangement, the three tick boxes, Recordings from, Record to and Help](images/gear-panel.png)
+![The gear's panel: the views for Notes/Tasks and Arrangement, the three tick boxes, Recordings from, Record to with the override for all projects, and Help](images/gear-panel.png)
 
 ![The Help pop-out, on its Recordings tab](images/help.png)
 
@@ -190,13 +200,34 @@ other folders. Both are set per project, in the gear's panel:
   untick **This project** to hide the project's own. The magnifier beside each folder opens it on your
   disk. An orange dot marks a take that comes from another folder.
 - **Record to**: where this project's new takes are saved. It starts on **This project (Bitwig's own
-  folder)**; **Choose folder…** picks another. Every version saved in the project's folder uses the same
-  choice.
+  folder)**; **+** picks another. Every version saved in the project's folder uses the same choice.
 
 ![The CUSTOM tab: takes from another folder, each with an orange dot](images/custom-tab.png)
 
 The list is kept in a small text file in the project's folder (see the table below), so it moves with the
 project.
+
+### One recordings folder for all your projects
+
+At the top of **Record to**, **Override default project recorder location** (it applies to all
+projects) saves every project's new takes in one folder you pick, instead of each project's own
+`master-recordings` folder:
+
+- Tick it and pick the folder. **Change** picks another; untick it to go back to Bitwig's own folders.
+  Takes already recorded stay where they are.
+- **A folder for each project** (ticked at first): each project's takes go in a folder named after the
+  project's folder, inside the one you picked (`Masters/My Song/My Song v3 - 2026-12-11 16.30.00.wav`),
+  made when its first take starts. Unticked, every project's takes sit side by side in the one folder,
+  each named after its project's folder and the date (`Masters/My Song - 2026-12-11 16.30.00.wav`); a
+  take renamed later no longer shows in its project.
+- While it is on, **Record to** shows **Default (the folder's name)** for a project that follows it, and
+  **This project (Bitwig's own folder)** for one that should keep recording beside the project. A project
+  with its own Record to folder keeps it.
+- The override's takes show in the **CUSTOM** tab of every project, and Project Browser and Project
+  Portfolio find them too.
+
+The override is kept in the mod's own settings, not beside the projects, so it doesn't move with a
+project to another computer.
 
 ## Working with Project Browser
 
@@ -226,7 +257,7 @@ backs up with the project:
 | `<project>.rating.txt` | the project's rating, 1 to 5 | when you rate it; removed when you clear it |
 | `<project>.artwork.png` / `.jpg` | the project's artwork | when you choose or drop one |
 | `master-recordings/favourites.txt` | the starred takes' file names, one a line | when you star a take; removed when none is starred |
-| `master-recordings-folders.txt` | the project's other recordings folders, which are hidden, and its Record to folder | when you add a folder or pick a Record to folder; removed when there's nothing to keep |
+| `master-recordings-folders.txt` | the project's other recordings folders, which are hidden, and its Record to folder (`this project` when it keeps Bitwig's own folder while the override is on) | when you add a folder or pick a Record to folder; removed when there's nothing to keep |
 
 `<project>` is the `.bwproject` file's name. Notes and tasks open in any text editor (a task list
 changed there shows in Bitwig at once; notes, the next time the project is clicked). The mod saves them as

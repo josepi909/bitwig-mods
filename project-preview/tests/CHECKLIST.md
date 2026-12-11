@@ -665,3 +665,41 @@ Where the sections below say "tick the box", open the gear and tick it there.
 11. Gear's panel with "Title only": no view is marked in either row.
 12. Help: the text fills the panel's width, no line cut off at the right.
 13. Bitwig's log: no line starting "project-preview" with an exception after all of the above.
+
+## ONE RECORDINGS FOLDER FOR ALL PROJECTS, THE NEW NAME (0.2.1-dev.1)
+
+Before: in Patchbay the mod is listed as **Dashboard: Project Preview** (not "Dashboard: Project: …").
+Have a scratch folder ready, e.g. `~/Music/Masters`.
+
+1. Gear's panel, Record to: at the top, "Override default project recorder location" and under it, muted,
+   "(this applies to all projects)". Both fit the panel; nothing cut off.
+2. Tick it: the panel closes and Bitwig's folder dialog opens. Cancel: still unticked.
+3. Tick it again and pick `Masters`: ticked, with "Masters", its magnifier and **Change** under it, then
+   "A folder for each project" ticked. The magnifier opens `Masters` in Finder.
+4. The project's own choices now read "Default (Masters)" (ticked) and "This project (Bitwig's own folder)".
+5. Open a saved project, record a short take from the Dashboard's bar: it lands in
+   `Masters/<project folder>/`, named as Bitwig names it. The takes box shows two tabs, CUSTOM bright, with
+   the take (orange dot).
+6. Untick "A folder for each project", record again: the take lands in `Masters/` itself, named
+   `<project folder> - <date>.wav`. Both takes show for this project; another project shows neither.
+7. Tick "This project (Bitwig's own folder)" for this project, record: the take lands in its own
+   master-recordings. The Masters takes still show (CUSTOM). Another project still records to Masters.
+8. Tick "Default (Masters)" again: it records to Masters again.
+9. A project with its own Record to folder (picked with +): keeps recording there with the override on.
+10. **Change** picks another folder: the panel follows; new takes go there.
+11. Untick the override: Record to is as before (This project + folders). Tick it again: no dialog, the
+    last folder comes back.
+12. Help (Recordings): the new paragraph about the override reads well and fits.
+13. Bitwig's log: no line starting "project-preview" with an exception.
+
+## STARS FROM THEIR FILE, BITWIG'S GEAR (0.2.1-dev.2)
+
+1. The settings button beside the fold arrows is a gear (Bitwig's own, action/setup.svg), not sliders: lit
+   orange as before, and the panel opens as before.
+2. In Project Browser, click a project so the card shows it, then right-click it and click a star: the card's
+   stars change within about a second, with nothing else changing (notes, tasks, a take playing go on).
+3. "No stars" from the Browser's menu: the card's stars all go grey within a second.
+4. Stars clicked in the card itself: as before (no flicker back to the old number).
+5. Another project chosen while a star is being set: the card shows the new project's own stars.
+6. Bitwig's log: "stars of … changed in their file: a -> b" for 2 and 3; no line starting "project-preview"
+   with an exception.

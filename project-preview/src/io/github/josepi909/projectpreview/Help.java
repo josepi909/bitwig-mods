@@ -46,6 +46,9 @@ final class Help {
                + " the level meter at the top of the window. Click again to stop.",
          "- Each take is saved in the project's master-recordings folder, with the date and time in its name."
                + " To save a project's takes elsewhere, pick a folder in the gear's panel, under Record to.",
+         "- To save every project's takes in one place, tick Override default project recorder location"
+               + " under Record to and pick the folder. With A folder for each project ticked, each project gets"
+               + " its own folder inside it. A project with its own Record to folder keeps it.",
          "",
          "# In the box",
          "- The play arrow plays a take. Click its name to see its waveform. Click in the waveform to play"

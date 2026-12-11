@@ -30,6 +30,11 @@ import java.util.Set;
  * kept in the same file, as a line "record to: " and the folder: none, Bitwig's own master-recordings. That
  * folder's takes are listed with the others', whether or not it is on the list (unless it is on it, hidden).
  *
+ * 0.2.1-dev.1 (see RecordAll): with "Override default project recorder location" on, a project with no
+ * "record to: " line records to that folder (or its own folder in it), and that place's takes are listed for
+ * every project. "record to: this project" keeps a project on Bitwig's own master-recordings while the
+ * override is on (no line at all while it is off). Project Browser and Project Portfolio read these lines too.
+ *
  * The starred takes of the other folders stay in the mod's settings (their files' paths: the mod writes no
  * file into a folder that isn't a project's). Changed on the UI and files threads, read on any: each list
  * is replaced whole.
@@ -209,6 +214,11 @@ final class Sources {
       return version;
    }
 
+   /** Something every project's list depends on changed (RecordAll): the cards look again. */
+   static void changed() {
+      version++;
+   }
+
    /** The project's other folders, in the order they were added. */
    static List<File> folders(File project) {
       List<File> all = new ArrayList<>();
@@ -251,20 +261,74 @@ final class Sources {
          }
       }
       String to = kept.recordTo();                                      // where its takes are recorded: listed too
-      if (to != null && !kept.folders().contains(to) && !new File(to).getAbsoluteFile().equals(mine)) {
+      if (to != null && !to.equalsIgnoreCase(OWN) && !kept.folders().contains(to)
+            && !new File(to).getAbsoluteFile().equals(mine)) {
          list.add(new File(to));
+      }
+      File all = RecordAll.placeFor(project.getAbsoluteFile().getParentFile());   // 0.2.1-dev.1: the override's
+      if (all != null && !all.equals(mine)) {                           // place, for every project while it is on
+         boolean listed = false;
+         for (File f : list) {
+            listed |= f.getAbsoluteFile().equals(all);
+         }
+         for (String path : kept.folders()) {                           // on the list, hidden: as the list says
+            listed |= new File(path).getAbsoluteFile().equals(all);
+         }
+         if (!listed) {
+            list.add(all);
+         }
       }
       return list;
    }
 
-   /** Where the project's new takes are recorded; null: Bitwig's own place, its master-recordings folder. */
+   /**
+    * Where the project's new takes are recorded; null: Bitwig's own place, its master-recordings folder. The
+    * folder picked for the project; else, while the override is on (RecordAll), its place there, unless the
+    * project said "This project" (0.2.1-dev.1).
+    */
    static File recordTo(File project) {
+      if (project == null) {
+         return null;
+      }
       String to = listed(project).recordTo();
-      if (to == null || project == null) {
+      if (to == null) {
+         File all = RecordAll.placeFor(project.getAbsoluteFile().getParentFile());
+         return all == null || all.equals(own(project).getAbsoluteFile()) ? null : all;
+      }
+      if (to.equalsIgnoreCase(OWN)) {
          return null;
       }
       File folder = new File(to);
       return folder.getAbsoluteFile().equals(own(project).getAbsoluteFile()) ? null : folder;
+   }
+
+   /**
+    * What the project picked under "Record to" (0.2.1-dev.1), as the gear's panel ticks it: null for nothing
+    * (the default: the override's folder while it is on, else Bitwig's own), THIS_PROJECT for Bitwig's own
+    * kept while the override is on, else the folder.
+    */
+   static String recordToChoice(File project) {
+      return project == null ? null : listed(project).recordTo();
+   }
+
+   /** recordToChoice's word for "This project (Bitwig's own folder)", kept while the override is on. */
+   static final String THIS_PROJECT = OWN;
+
+   /**
+    * "This project (Bitwig's own folder)" ticked (0.2.1-dev.1): while the override is on, kept as
+    * "record to: this project", so the project stays on Bitwig's own folder; while it is off, no line (the
+    * default is Bitwig's own already).
+    */
+   static synchronized void recordToOwn(File project) {
+      if (project == null || fileFor(project) == null) {
+         return;
+      }
+      Listed kept = listed(project);
+      String to = RecordAll.on() ? OWN : null;
+      if (!java.util.Objects.equals(to, kept.recordTo())) {
+         keep(project, new Listed(kept.folders(), kept.unshown(), kept.own(), to));
+         Recorder.checkSoon(fileFor(project).getParentFile());
+      }
    }
 
    /**
@@ -307,7 +371,8 @@ final class Sources {
          return;
       }
       Listed kept = listed(project);
-      String to = folder == null || folder.getAbsoluteFile().equals(own(project).getAbsoluteFile()) ? null
+      String to = folder == null ? null : folder.getAbsoluteFile().equals(own(project).getAbsoluteFile())
+            ? (RecordAll.on() ? OWN : null)                            // 0.2.1: Bitwig's own, kept past the override
             : folder.getAbsolutePath();
       if (!java.util.Objects.equals(to, kept.recordTo())) {
          keep(project, new Listed(kept.folders(), kept.unshown(), kept.own(), to));

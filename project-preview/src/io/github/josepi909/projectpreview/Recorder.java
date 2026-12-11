@@ -393,7 +393,8 @@ final class Recorder {
                return own;
             }
          }
-         File take = new File(to, own.getName());
+         File take = new File(to, RecordAll.takeName(to, folder, own.getName()));   // 0.2.1-dev.1: named after the
+                                                                       // project's folder in the override's shared one
          ProjectPreview.log("recording to " + take, null);
          return take;
       } catch (Throwable t) {

@@ -119,7 +119,7 @@ final class Recordings {
       try {
          File mine = Sources.own(project).getAbsoluteFile();
          for (File folder : Sources.of(project)) {
-            takes.addAll(in(folder, folder.equals(mine)));
+            takes.addAll(in(folder, folder.equals(mine), project.getAbsoluteFile().getParentFile()));
          }
       } catch (Throwable t) {
          ProjectPreview.once("finding master recordings", t);
@@ -127,8 +127,11 @@ final class Recordings {
       return takes;
    }
 
-   /** One folder's takes, newest first. */
-   private static List<Take> in(File folder, boolean own) {
+   /**
+    * One folder's takes, newest first. In the override's shared folder (RecordAll, "A folder for each
+    * project" off) only those named after the project's folder (0.2.1-dev.1).
+    */
+   private static List<Take> in(File folder, boolean own, File projectFolder) {
       List<Take> takes = new ArrayList<>();
       try {
          File[] files = folder.listFiles();
@@ -147,7 +150,8 @@ final class Recordings {
          for (File f : files) {
             String n = f.getName();
             String extension = extension(n);
-            if (n.startsWith(".") || !AUDIO.contains(extension) || !f.isFile()) {
+            if (n.startsWith(".") || !AUDIO.contains(extension) || !RecordAll.belongs(n, folder, projectFolder)
+                  || !f.isFile()) {
                continue;
             }
             if (!WAV.contains(extension) && wavs.contains(stem(n).toLowerCase(Locale.ROOT))) {
@@ -203,8 +207,14 @@ final class Recordings {
       int takes = 0;
       try {
          File mine = Sources.own(project).getAbsoluteFile();
+         File projectFolder = project.getAbsoluteFile().getParentFile();
          for (File folder : Sources.of(project)) {
-            int held = count(folder.list());
+            String[] names = folder.list();
+            if (names != null && RecordAll.shared(folder)) {            // 0.2.1-dev.1: the project's own only
+               names = java.util.Arrays.stream(names).filter(n -> RecordAll.belongs(n, folder, projectFolder))
+                     .toArray(String[]::new);
+            }
+            int held = count(names);
             takes += folder.equals(mine) ? held : Math.min(MOST, held);
          }
       } catch (Throwable t) {
