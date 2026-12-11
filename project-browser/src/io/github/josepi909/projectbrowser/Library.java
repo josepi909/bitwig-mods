@@ -62,6 +62,8 @@ final class Library {
    static final String FOLDERS_LINE = "folders";                          // column folded up under its heading
    static final String COUNT_LINE = "version-count";                      // dev.33: "version-count<tab>hidden": the
                                                                           // list without its "12 vers" column
+   static final String START_LINE = "start";                              // 0.3.0-dev.1: "start<tab>browser": Bitwig
+   private static final String BROWSER = "browser";                       // starts with the browser's view
    private static final String AGE_LINE = "age";                          // ... "age<tab>days": "12 days ago" in
    private static final String DAYS = "days";                             // the dates' place
    private static final String HIDDEN = "hidden";                         // without its stars, its colour marks
@@ -784,6 +786,35 @@ final class Library {
       }
    }
 
+   /**
+    * 0.3.0-dev.1 (asked: "is there a switch we can set so that when bitwig opens it starts in our browser", then
+    * "tick box - with 'start bitwig with this view'"): whether Bitwig's Dashboard starts on the browser's entry
+    * (ProjectBrowserHooks.startView); off if nothing says so.
+    */
+   static synchronized boolean startHere() {
+      try {
+         return BROWSER.equalsIgnoreCase(marksOrLast().get(START_LINE));
+      } catch (Throwable t) {
+         ProjectBrowser.once("couldn't read " + MARK_FILE, t);
+         return false;
+      }
+   }
+
+   /** Bitwig starts with the browser's view, or as Bitwig picks (its line taken out), kept over a restart. */
+   static synchronized void setStartHere(boolean on) {
+      try {
+         Map<String, String> all = marks();
+         if (on) {
+            all.put(START_LINE, BROWSER);
+         } else {
+            all.remove(START_LINE);
+         }
+         writeMarks(all);
+      } catch (Throwable t) {
+         ProjectBrowser.log("couldn't write " + MARK_FILE, t);
+      }
+   }
+
    /** A file's date and size as one number: it changes when the file is written again. */
    static long stamp(long modifiedMs, long size) {
       return modifiedMs * 31 + size;
@@ -881,7 +912,7 @@ final class Library {
                || key.equalsIgnoreCase(ARTWORK_LINE) || key.equalsIgnoreCase(DATE_LINE)
                || key.equalsIgnoreCase(AGE_LINE) || key.equalsIgnoreCase(FILTERS_LINE)
                || key.equalsIgnoreCase(SORTS_LINE) || key.equalsIgnoreCase(FOLDERS_LINE)
-               || key.equalsIgnoreCase(COUNT_LINE)) {
+               || key.equalsIgnoreCase(COUNT_LINE) || key.equalsIgnoreCase(START_LINE)) {
             out.put(key.toLowerCase(java.util.Locale.ROOT), line.substring(tab + 1).strip());
          }
       }
@@ -897,14 +928,14 @@ final class Library {
       StringBuilder s = new StringBuilder("# Project Browser's marks: a mark's name, a tab, its colour (#rrggbb);"
             + " the palette last chosen; \"stars\", \"colours\", \"artwork\" or \"date\", a tab, \"hidden\";"
             + " \"age\", a tab, \"days\"; \"filters\", \"sorts\" or \"folders\", a tab, \"hidden\" (folded);"
-            + " \"version-count\", a tab, \"hidden\".\n");
+            + " \"version-count\", a tab, \"hidden\"; \"start\", a tab, \"browser\" (Bitwig starts with this view).\n");
       for (String name : COLOURS) {                                       // the marks in their order, then the palette
          if (all.containsKey(name)) {
             s.append(name).append('\t').append(all.get(name)).append('\n');
          }
       }
       for (String line : new String[] {PALETTE_LINE, STARS_LINE, COLOURS_LINE, ARTWORK_LINE, DATE_LINE, AGE_LINE,
-            FILTERS_LINE, SORTS_LINE, FOLDERS_LINE, COUNT_LINE}) {
+            FILTERS_LINE, SORTS_LINE, FOLDERS_LINE, COUNT_LINE, START_LINE}) {
          if (all.containsKey(line)) {
             s.append(line).append('\t').append(all.get(line)).append('\n');
          }

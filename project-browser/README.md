@@ -17,7 +17,15 @@ recordings and artwork you see in the Browser are the ones you set in Project Pr
 
 ![Project Browser's page on the Dashboard: the filters, sorting and folders at the left, the list of projects with artwork, stars and colours, and Project Preview at the bottom showing the selected project](images/browser.png)
 
-## What's new in 0.2.1
+## What's new in 0.2.2
+
+- **Start Bitwig with this view.** A tick box in the left column: when it's ticked, Bitwig opens its
+  Dashboard on the Browser. See [The list your way](#the-list-your-way).
+- **Colours in the Project Panel.** With Project Preview 0.2.2, the open project's colour shows in
+  Bitwig's Project Panel, and you can change it there. See
+  [Working with Project Preview](#working-with-project-preview).
+
+## New in 0.2.1
 
 - **Your My Projects folder, from Bitwig.** The Browser reads it from Bitwig's Settings, under Locations,
   so projects kept on another drive show without adding the folder by hand. See [Folders](#folders).
@@ -123,6 +131,10 @@ or shows the stars, the colours, the artwork, the version count and the date, an
 between a day and time and "days ago". The three parts of the left column fold up with their arrows. What
 you pick is remembered.
 
+**Start Bitwig with this view.** Tick it in the left column, and each time Bitwig starts, its Dashboard
+opens on the Browser instead of Recent Projects. If you've already clicked somewhere else by then, the
+Browser leaves your choice alone. Untick it for Bitwig's own start page.
+
 **Everything showing**: artwork, version count, stars, colours, and the date as days ago.
 
 ![The list with everything showing: artwork, version counts, stars, colour circles and days ago](images/view-everything.png)
@@ -172,6 +184,9 @@ mod from the same repository. The two are made to be used together.
   default project recorder location** on (0.2.1), the takes in that folder count as the project's
   recordings too.
 - **Copy here, paste there.** **Copy Notes, Tasks and Artwork** in one mod can be pasted in the other.
+- **Colours in the Project Panel.** Project Preview 0.2.2 shows the open project's notes, tasks, stars
+  and artwork in Bitwig's Project Panel, with the colour you gave it here. A colour picked there is the
+  Browser's colour, and shows in the list at its next scan.
 - **Installed together.** The Browser needs Project Preview 0.2.0 or later: tick the Browser in Patchbay
   and it ticks Project Preview for you. Project Preview works without the Browser.
 
@@ -180,7 +195,7 @@ mod from the same repository. The two are made to be used together.
 The mod only reads your projects. It never changes a `.bwproject` file.
 
 - **Its own library** (the list of projects found, when each was opened from the Browser, the colours you
-  gave, the folders you ticked) is kept in the mod's data folder, not beside your projects:
+  gave, the folders you ticked, whether Bitwig starts with the Browser) is kept in the mod's data folder, not beside your projects:
   `~/Library/Application Support/BML/mods/project-browser/library/` on macOS,
   `%LOCALAPPDATA%\BML\mods\project-browser\library\` on Windows. It's one library a computer. Delete it
   and the Browser scans again from nothing; your colours and folder list go with it.

@@ -238,6 +238,7 @@ final class BrowserPage extends dWb {
    private View.Filter filter = View.Filter.ALL;
    private int colourFilter;                             // only the projects of this colour; 0 any
    private File within;                                  // only the projects in this folder; null any
+   private boolean startHere;                            // 0.3.0-dev.1: Bitwig starts with this view (kept: Library)
    private boolean newestOnly;                           // one row a project, its older versions not shown (no folding)
    private List<Library.Folder> folderList = List.of();  // the Folders section, as folders.txt has them
    private boolean scanAgain;                            // a scan asked for while one ran: once more after it
@@ -551,6 +552,7 @@ final class BrowserPage extends dWb {
             boolean noSorts = Library.hidden(Library.SORTS_LINE);
             boolean noFolders = Library.hidden(Library.FOLDERS_LINE);
             boolean ago = Library.daysAgo();
+            boolean start = Library.startHere();
             ProjectBrowser.log("library: " + last.size() + " projects from the last scan, " + folders.size()
                   + " folder(s)", null);
             ProjectBrowser.ui(() -> {
@@ -567,6 +569,7 @@ final class BrowserPage extends dWb {
                foldSort = noSorts;
                foldFolders = noFolders;
                daysAgo = ago;
+               startHere = start;
                if (projects.isEmpty() && !last.isEmpty()) {
                   set(last, false);
                } else {
@@ -1302,6 +1305,13 @@ final class BrowserPage extends dWb {
                newestOnly = !newestOnly;
                ProjectBrowser.log("newest only: " + (newestOnly ? "on" : "off"), null);
                relist();
+            }));
+            col.HL(new CheckRow("Start Bitwig", "with this view", startHere, () -> {   // 0.3.0-dev.1 (asked: "tick box -
+               startHere = !startHere;                                 // with 'start bitwig with this view'")
+               boolean on = startHere;
+               ProjectBrowser.log("start Bitwig with this view: " + (on ? "on" : "off"), null);
+               ProjectBrowser.background(() -> Library.setStartHere(on));
+               side();                                                 // the tick shown
             }));
          }
          dWb sorts = dWb.UNj(0);

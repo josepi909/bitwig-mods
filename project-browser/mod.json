@@ -3,7 +3,7 @@
   "mod": {
     "id": "project-browser",
     "name": "Dashboard: Project Browser",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "author": "josepi909",
     "description": "A Finder for your projects as its own Dashboard entry: each project folds out to its versions, with artwork, stars and colours, filters and sorts in the left column, folders to scan and a search by name. A companion to Project Preview, which it needs. It only reads your projects. Beta, tested on macOS.",
     "area": "Dashboard",

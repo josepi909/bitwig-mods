@@ -199,4 +199,48 @@ public final class ProjectBrowserHooks {
          ProjectBrowser.once("noting a project's opening", t);
       }
    }
+
+   /**
+    * 0.3.0-dev.1 (asked: "is there a switch we can set so that when bitwig opens it starts in our browser", then
+    * "tick box - with 'start bitwig with this view'"): the Dashboard's project page picks what it shows first
+    * as the last step of its making (aBg.MRY(aBl) calls the private aBg.LzO() at 449, after the left column at
+    * 443: Recent Projects, or Quick Start with no recent project; the page is made once a run: one "added to
+    * the Dashboard" a log). Bitwig's pick stays as it is; then, if the tick box is on (Library.startHere, read off
+    * the UI thread), the browser's entry is chosen as a click on it does (Bridge.showPage, browser.shown), unless
+    * something else was chosen meanwhile (the page's chosen entry, fJR, still Bitwig's pick). aBg's LzO()V: dve
+    * has a private LzO()Ldve; (another descriptor), aBg has no subclass of its own making the call. Bitwig's own
+    * call stays outside the catch.
+    */
+   @Hook(target = aBg.class, method = "MRY(LaBl;)V", at = At.REPLACE_CALL, callOwner = aBg.class,
+         call = "LzO()V", occurrence = 1, id = "start-view")
+   public static void startView(aBg page) {
+      page.LzO();                                                      // Bitwig's own: its first pick
+      try {
+         BrowserPage browser = browser(page);
+         if (browser == null) {
+            return;
+         }
+         Object picked = page.fJR.getValue();                          // the entry Bitwig chose (0: Recent Projects)
+         ProjectBrowser.background(() -> {
+            if (!Library.startHere()) {
+               return;
+            }
+            ProjectBrowser.ui(() -> {
+               try {
+                  if (!java.util.Objects.equals(page.fJR.getValue(), picked)) {
+                     ProjectBrowser.log("start with this view: something else was chosen first; left as it is", null);
+                     return;
+                  }
+                  Bridge.showPage(page, browser.lastList);
+                  browser.shown();
+                  ProjectBrowser.log("Bitwig started with the browser's view (Start Bitwig with this view)", null);
+               } catch (Throwable t) {
+                  ProjectBrowser.log("couldn't start with the browser's view", t);
+               }
+            });
+         });
+      } catch (Throwable t) {
+         ProjectBrowser.once("starting with the browser's view", t);
+      }
+   }
 }

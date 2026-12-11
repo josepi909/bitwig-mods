@@ -527,3 +527,15 @@ Setup: My Projects set in Bitwig to another folder (say `Documents/My Songs`), a
 6. Click the project so Project Preview shows it: Preview's stars are the ones just set.
 7. Bitwig's log: "stars of … set to … from the menu"; no line starting "project-browser" with an exception.
 
+
+## START BITWIG WITH THIS VIEW (0.3.0-dev.1)
+
+1. Project Browser's left column, under "Show newest versions only": a tick box "Start Bitwig / with this view",
+   off at first.
+2. Tick it. Quit Bitwig, start it again from Patchbay: the Dashboard opens on Project Browser (its entry chosen,
+   the filters in the left column), not Recent Projects.
+3. Untick it, restart: the Dashboard opens as Bitwig chooses (Recent Projects, or Quick Start).
+4. Ticked, and Bitwig opens a project at start instead of the Dashboard: open the Dashboard: Project Browser is
+   chosen.
+5. Bitwig's log: "Bitwig started with the browser's view (Start Bitwig with this view)" when ticked; no
+   "project-browser" exception lines.
