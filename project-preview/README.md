@@ -242,6 +242,10 @@ While you work on a track, its notes and tasks are one click away. Open Bitwig's
 **Info** tab: under Bitwig's own fields (Title, Artist, Comments…) is a section, **Project Notes &
 Tasks**, for the project that's open.
 
+![The section with Notes and Tasks folded: Bitwig's Comments box takes the room, and Tasks still shows 1 of 10 done](images/project-panel-folded.png) ![Bitwig's Project Panel on its Info tab: Bitwig's own fields and Comments box at the top, then Project Notes & Tasks with the project's artwork, stars and colours, its notes card and its tasks card, one task pinned and one done](images/project-panel.png)
+
+*Left: Notes and Tasks folded. Right: both open.*
+
 - **What it shows:** the project's artwork, stars, notes and tasks, and its colour from
   [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme) (the colour
   row stays empty without it). They're the same files as on the Dashboard, and you change them the same
@@ -256,8 +260,11 @@ Tasks**, for the project that's open.
 - **Use All Space.** Right-click the artwork, stars or colour and tick **Use All Space**: Bitwig's
   Comments box shrinks to one line and the notes take the rest of the tab. Untick it to go back. It's
   remembered.
-- **Copy and paste.** Right-click anywhere in the section for **Copy** and **Paste** of the notes, tasks
-  and artwork, so a version you've just saved under a new name can take them over.
+- **Copy and paste.** Right-click anywhere in the section for **Copy Notes, Tasks and Artwork**. Open
+  another project, say a version you've just saved under a new name, and the same menu has **Paste
+  Notes, Tasks and Artwork from** the first one.
+
+![The right-click menu on the artwork: Use All Space, then Copy Notes, Tasks and Artwork](images/project-panel-menu.png)
 
 The section is on the Info tab only. Bitwig's other tabs in the panel are as Bitwig made them.
 

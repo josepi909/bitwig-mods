@@ -68,7 +68,7 @@ Start, Recent Projects, My Projects, My Templates) stay as they are.
 In the Dashboard's left column, under the entries, in one box with three parts. Each part folds up with
 its arrow.
 
-![The left column: Show with its filters and counts, the colour circles and stars, Sort by, and Folders](images/filters.png)
+![The left column: Show with its filters and counts, the colour circles and stars, Show newest versions only and Start Bitwig with this view (ticked), Sort by, and Folders](images/filters.png)
 
 - **Show**: all projects, by stars, unrated, opened this week or this month, with open tasks, with
   recordings, and by colour. Each filter shows how many projects it holds.
