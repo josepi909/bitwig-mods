@@ -1,4 +1,4 @@
-# Project: Project Browser
+# Dashboard: Project Browser
 
 A mod for Bitwig Studio (through Patchbay). A Finder for your projects, as its own entry on Bitwig's
 Dashboard, under My Templates: every project on your disks in one list, each folding out to its versions,
@@ -6,8 +6,8 @@ with artwork, stars and colours, filters, sorting and a search by name.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. It needs Project Preview 0.2.0, from the same place. Tested on macOS only so far.
-Reports from Windows and Linux are very welcome.
+**Mods → Add Mod…**. It needs Project Preview 0.2.0 or later (0.2.1 for all that's new), from the same
+place. Tested on macOS only so far. Reports from Windows and Linux are very welcome.
 
 **Its companion:** [Project Preview](https://github.com/josepi909/bitwig-mods/tree/main/project-preview#readme)
 shows what's in a project at the bottom of the Dashboard: tempo, key, arrangement, notes, tasks and master
@@ -16,6 +16,16 @@ recordings and artwork you see in the Browser are the ones you set in Project Pr
 [Working with Project Preview](#working-with-project-preview).
 
 ![Project Browser's page on the Dashboard: the filters, sorting and folders at the left, the list of projects with artwork, stars, colours and dates, and Project Preview at the bottom showing the selected project](images/browser.png)
+
+## What's new in 0.2.1
+
+- **Your My Projects folder, from Bitwig.** The Browser reads it from Bitwig's Settings, under Locations,
+  so projects kept on another drive show without adding the folder by hand. See [Folders](#folders).
+- **Stars in the right-click menu:** a row of five stars, and **No stars**. See
+  [Right-click menus](#right-click-menus).
+- **Takes in Project Preview's one recordings folder** count as the project's recordings, for the "with
+  recordings" filter too. See [Working with Project Preview](#working-with-project-preview).
+- **A new name:** Dashboard: Project Browser. Patchbay lists it under Other.
 
 ## Contents
 
@@ -70,6 +80,11 @@ its arrow.
 
 The Browser lists the projects in the folders you tick.
 
+- The first folder is always Bitwig's own **My Projects** folder, as set in Bitwig's Settings, under
+  Locations (0.2.1). Change it there and the Browser follows. Untick it to leave it out; **Remove from the
+  list** unticks it too, since it is always listed. Earlier versions added Bitwig's default
+  `Documents/Bitwig Studio/Projects` to the list by themselves; when that isn't your My Projects, it is
+  taken off the list once (add it back with **+ Add folder…** if you want it).
 - **+ Add folder…** adds a folder to look in. Untick one to leave it out; right-click it for **Remove from
   the list** or to show it on your disk.
 - The folders are looked through again by themselves while you use the page, and less often when you
@@ -87,12 +102,15 @@ The Browser lists the projects in the folders you tick.
   go after any the project has already; nothing is replaced. The artwork is copied only if the project has
   none of its own.
 - **Use this artwork for every version** of the project.
+- **Stars** (0.2.1): a row of five stars; click the third for three. **No stars** takes them off. On a
+  project's row it sets the newest version's stars, on a version's row that version's. They are the same
+  stars Project Preview sets, kept in the `.rating.txt` file beside the version.
 - **Colour**: give the project one of seven colours, or none.
 - **Hide or show** the stars, the colours, the artwork, the date and the version count.
 - **Show days since opened** in place of the date ("3 days ago").
 - **Rescan project folders**.
 
-![A row's right-click menu: Open, Show in Finder, Copy Notes, Tasks and Artwork, Use this artwork for every version, the colours, and the list's show and hide items](images/row-menu.png)
+![A row's right-click menu: Open, Show in Finder, Copy Notes, Tasks and Artwork, Use this artwork for every version, the stars, the colours, and the list's show and hide items](images/row-menu.png)
 
 **On a colour circle in the filters:** pick that colour in Bitwig's own colour picker.
 
@@ -148,7 +166,11 @@ mod from the same repository. The two are made to be used together.
   Bitwig's own lists and the preview follows that list again.
 - **Set there, seen here.** Stars, artwork, tasks and recordings are set in Project Preview. The Browser
   reads them for its rows, its filters ("with open tasks", "with recordings", by stars) and its sorting.
-  A star changed in the preview shows in the Browser's row at once.
+  A star changed in the preview shows in the Browser's row at once, and one set in the Browser's
+  right-click menu shows in the preview within a second (with Project Preview 0.2.1). With Project
+  Preview's **Override
+  default project recorder location** on (0.2.1), the takes in that folder count as the project's
+  recordings too.
 - **Copy here, paste there.** **Copy Notes, Tasks and Artwork** in one mod can be pasted in the other.
 - **Installed together.** The Browser needs Project Preview 0.2.0 or later: tick the Browser in Patchbay
   and it ticks Project Preview for you. Project Preview works without the Browser.

@@ -5,8 +5,8 @@ is in a folder of its own, with its source, and is released as `<mod-id>-<versio
 
 | Mod | What it does |
 |---|---|
-| [Project: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, your rating, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename, delete and record. **Beta**: 0.2.0 tested on macOS, not yet on Windows or Linux. |
-| [Project: Project Browser](project-browser/) | A Finder for your projects as its own Dashboard entry: each project folds out to its versions, with artwork, stars and colours, filters, sorting, folders to scan and a search by name. Click a project and Project Preview shows it. Needs Project Preview. **Beta**, tested on macOS. |
+| [Dashboard: Project Preview](project-preview/) | Click a project on the Dashboard to see what's in it without opening it: tempo and key, your rating, its arrangement and clip launcher at a glance, artwork, notes, tasks, and its master recordings, which you can play, rename, delete and record. **Beta**: 0.2.0 tested on macOS, not yet on Windows or Linux. |
+| [Dashboard: Project Browser](project-browser/) | A Finder for your projects as its own Dashboard entry: each project folds out to its versions, with artwork, stars and colours, filters, sorting, folders to scan and a search by name. Click a project and Project Preview shows it. Needs Project Preview. **Beta**, tested on macOS. |
 
 The two are made to be used together: the Browser finds a project, the Preview shows what's in it.
 

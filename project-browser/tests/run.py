@@ -271,7 +271,8 @@ def part_library(args):
     out.mkdir(parents=True)
     jdk = build.jdk_bin()
     cp = ":".join([str(MOD / "build" / "bitwig614-compile.jar"), str(build.BML / "modkit" / "bml-api.jar")])
-    sources = [str(SRC / n) for n in ("Library.java", "View.java", "Json.java", "ProjectBrowser.java", "Carry.java")]
+    sources = [str(SRC / n) for n in ("Library.java", "View.java", "Json.java", "ProjectBrowser.java", "Carry.java",
+                                      "RecordAll.java", "MyProjects.java")]
     sources.append(str(HERE / "src" / "io" / "github" / "josepi909" / "projectbrowser" / "LibraryTest.java"))
     c = subprocess.run([str(jdk / "javac"), "--release", "21", "-proc:none", "-encoding", "UTF-8", "-cp", cp,
                         "-d", str(out), *sources], capture_output=True, text=True)
@@ -301,7 +302,7 @@ def part_stress(args):
     jdk = build.jdk_bin()
     cp = ":".join([str(MOD / "build" / "bitwig614-compile.jar"), str(build.BML / "modkit" / "bml-api.jar")])
     sources = [str(SRC / n) for n in ("Library.java", "View.java", "Json.java", "ProjectBrowser.java", "Thumbs.java",
-                                      "Carry.java")]         # dev.36: Library reads ratings and tasks with Carry
+                                      "Carry.java", "RecordAll.java", "MyProjects.java")]         # dev.36: Library reads ratings and tasks with Carry
     sources.append(str(HERE / "src" / "io" / "github" / "josepi909" / "projectbrowser" / "StressTest.java"))
     c = subprocess.run([str(jdk / "javac"), "--release", "21", "-proc:none", "-encoding", "UTF-8", "-cp", cp,
                         "-d", str(out), *sources], capture_output=True, text=True)

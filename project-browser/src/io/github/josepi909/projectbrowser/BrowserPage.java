@@ -1432,7 +1432,8 @@ final class BrowserPage extends dWb {
          WzZ dialog = ACD();                                           // a dialog for this widget's window
          dialog.cfM("Add a folder of projects to Project Browser");
          dialog.cfM(RKg.Hnt);                                          // folders only
-         File usual = Library.usualFolder();
+         File usual = Library.myProjectsFolder();                       // 0.2.1-dev.2: Bitwig's My Projects
+         usual = usual != null ? usual : Library.usualFolder();
          if (usual != null && usual.getParentFile() != null) {
             dialog.Hnt(usual.getParentFile());                         // where it opens
          }
@@ -2664,6 +2665,7 @@ final class BrowserPage extends dWb {
          } catch (Throwable t) {
             ProjectBrowser.once("a project's menu", t);
          }
+         starsMenu(menu, project.newest());                            // 0.2.1-dev.4: its newest version's
          try {                                                         // the colours in the menu itself, under a
             menu.MRY("Colour");                                        // heading: the seven as a row of their
             int items = 0;                                             // colours to click (dev.10: they have no
@@ -2795,7 +2797,140 @@ final class BrowserPage extends dWb {
          } catch (Throwable t) {
             ProjectBrowser.once("a version's menu", t);
          }
+         starsMenu(menu, version);                                     // 0.2.1-dev.4
          listMenu(menu);
+      }
+   }
+
+   /**
+    * 0.2.1-dev.4 (asked: "can we add to the browser right click menu the abiliuty to set the stars please";
+    * "row of stars"): under the heading "Stars", five stars in one row, the version's own lit, as the Colour
+    * row is made; a click on the third gives it three. "No stars" under them when it has some. A project's
+    * row sets its newest version's (as Open and Copy there); a version's row, that version's. Written as
+    * Project Preview writes them (Library.writeStars), so Preview shows them the next time it looks.
+    */
+   private void starsMenu(dKW menu, Library.Version v) {
+      try {
+         if (v == null) {
+            return;
+         }
+         menu.MRY("Stars");
+         menu.TMF(new MenuStars(v, menu));
+         if (v.stars > 0) {
+            menu.cfM("No stars", () -> setStars(v, 0));
+         }
+      } catch (Throwable t) {
+         ProjectBrowser.once("the stars in a row's menu", t);
+      }
+   }
+
+   /** A version's stars set from the menu: written off the UI thread, then its row and project's redrawn. */
+   private void setStars(Library.Version v, int stars) {
+      try {
+         int n = Math.max(0, Math.min(5, stars));
+         ProjectBrowser.small(() -> {
+            boolean written = Library.writeStars(v.file, n);
+            ProjectBrowser.log(written ? "stars of " + v.name() + " set to " + n + " from the menu"
+                  : "stars of " + v.name() + " not set (see above)", null);
+            if (written) {
+               ProjectBrowser.ui(() -> {
+                  try {
+                     if (v.stars != n) {
+                        v.stars = n;
+                        starsChanged(v);
+                     }
+                  } catch (Throwable t) {
+                     ProjectBrowser.once("showing stars set from the menu", t);
+                  }
+               });
+            }
+         });
+      } catch (Throwable t) {
+         ProjectBrowser.once("setting stars from the menu", t);
+      }
+   }
+
+   /**
+    * The menu's row of five stars (0.2.1-dev.4): the left column's star filter's look (StarsRow), but a widget
+    * of its own, as wide as its stars: a Row asks for 600 px, which the menu would take. A press on a star
+    * gives the version that many; the menu then closes. Every method of Bitwig's it answers is declared here,
+    * in the class that extends Bitwig's own (see Row).
+    */
+   private final class MenuStars extends dWb {
+      private static final long HEIGHT = 22;
+      private static final long SIDE = 4;                // room left and right of the stars
+      private final Library.Version version;
+      private final dKW menu;
+      private final List<dve> stars = new ArrayList<>();
+
+      MenuStars(Library.Version version, dKW menu) {
+         super();
+         FzB(IBe.cfM);                                                 // a row, as Row
+         H_();
+         this.version = version;
+         this.menu = menu;
+         Hnt(SIDE);
+         for (int i = 1; i <= 5; i++) {
+            dve star = new Fixed(icon("browser/favorite_mini.svg", i <= version.stars ? starOn : starOff), STAR, STAR,
+                  CENTRE);
+            stars.add(star);
+            HL(star);
+         }
+         Hnt(SIDE);
+      }
+
+      private tfK size() {
+         try {
+            return new tfK(eLY(5 * STAR + 2 * SIDE), eLY(HEIGHT));
+         } catch (Throwable t) {
+            ProjectBrowser.once("the menu stars' size", t);
+            return new tfK(5 * STAR + 2 * SIDE, HEIGHT);
+         }
+      }
+
+      @Override
+      public tfK mL_() {
+         return size();
+      }
+
+      @Override
+      public tfK iH_() {
+         return size();
+      }
+
+      @Override
+      public tfK nj_() {
+         return size();
+      }
+
+      @Override
+      public boolean cfM(double x, double y, eoV keys) {               // a left press: taken (see Row)
+         try {
+            return true;
+         } catch (Throwable t) {
+            return false;
+         }
+      }
+
+      @Override
+      public void cfM(dJH press) {                                     // which star, then the stars set
+         try {
+            double x = press.hbP();
+            int at = 0;
+            for (int i = 0; i < stars.size(); i++) {
+               dve star = stars.get(i);
+               if (x >= star.zab() && x < star.zab() + star.Sxo()) {
+                  at = i + 1;
+               }
+            }
+            if (at > 0) {
+               int n = at;
+               ProjectBrowser.ui(() -> setStars(version, n));
+               close(menu);
+            }
+         } catch (Throwable t) {
+            ProjectBrowser.once("a star clicked in the menu", t);
+         }
       }
    }
 

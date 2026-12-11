@@ -87,6 +87,8 @@ public class StressTest {
    static final long DAY = 24L * 60 * 60 * 1000;
 
    public static void main(String[] args) throws Exception {
+      Library.myProjects = () -> null;                                // 0.2.1-dev.2: no Bitwig here
+      Library.bitwigDefault = () -> null;                             // 0.2.1-dev.3: likewise
       Path lib = temp("pbstresslib");
       Library.testDir = lib;                                           // never the real library
       json();

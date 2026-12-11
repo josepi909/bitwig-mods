@@ -477,3 +477,53 @@ from here).
 15. Copy Notes in the Project Browser, paste in Project Preview (dev.42 or later): the copy just made is
     the one pasted.
 16. The log (mods' log, "project-browser") has no line starting "FAILED" or with a stack after a session.
+
+## 29. PROJECT PREVIEW'S RECORDINGS FOLDER, THE NEW NAME (0.2.1-dev.1)
+
+1. Patchbay lists it as **Dashboard: Project Browser**.
+2. With Project Preview 0.2.1-dev.1's override on (a folder each), record a take on a project with no
+   takes of its own, then let the Browser scan (show its page): the project shows under "with recordings".
+3. Same with "A folder for each project" off: only the project whose folder name is in the take's name
+   counts it.
+4. Override off: the count is as before.
+5. Bitwig's log: no line starting "project-browser" with an exception.
+
+## 30. BITWIG'S MY PROJECTS FOLDER (0.2.1-dev.2)
+
+1. Folders, at the left: the first row is the folder set in Bitwig's Settings → Locations → My Projects
+   (on this Mac: Documents/Bitwig Studio/Projects, the default), ticked; Projects2 still under it.
+2. Bitwig's Settings → Locations → My Projects: pick another folder with projects in it. Back on the
+   Browser's page (rescan from the info icon): that folder is now first and its projects are listed; the
+   old one is gone from the list. Set it back.
+3. Untick My Projects: its projects leave the list. Tick it: they come back. Right-click it → Remove from
+   the list: it stays, unticked. Tick it again.
+4. + Add folder…: the dialog opens beside My Projects.
+5. On Windows with My Projects on another drive (F:\Bitwig\Projects): the list fills from it.
+6. Bitwig's log: no line starting "project-browser" with an exception.
+
+## 31. THE OLD DOCUMENTS FOLDER TAKEN OFF ONCE (0.2.1-dev.3)
+
+Setup: My Projects set in Bitwig to another folder (say `Documents/My Songs`), and a folders.txt from
+0.2.1-dev.1 or earlier that still has `Documents/Bitwig Studio/Projects` as its first folder.
+
+1. Start Bitwig, open the Browser: Folders shows "My Songs" first, then any folders you added. No
+   "Projects" row; the old folder's projects are gone from the list.
+2. + Add folder… → Documents/Bitwig Studio/Projects: added, its projects come back. Restart Bitwig: it is
+   still there (taken off only once).
+3. Set My Projects back to the default in Bitwig's settings, restart: one "Projects" row, first, ticked.
+4. Bitwig's log: a line "folders.txt from an older build: its first folder, … left out", once; no line
+   starting "project-browser" with an exception.
+
+## 32. STARS IN THE RIGHT-CLICK MENU (0.2.1-dev.4)
+
+1. Right-click a project's row: under "Copy…" (and "Use this artwork…"), a "Stars" heading with five stars
+   in one row, the newest version's own lit; then "Colour" as before. The menu is no wider than before.
+2. Click the third star: the menu closes; the row shows three stars (or its best version's, if higher).
+3. Right-click it again: three lit, and "No stars" under them. Click "No stars": the newest version's stars
+   go.
+4. Unfold a project, right-click an older version: its own stars; set 4: that version's row shows 4, the
+   project's row shows its best.
+5. With a star filter or Sort by Stars on: the list follows at once.
+6. Click the project so Project Preview shows it: Preview's stars are the ones just set.
+7. Bitwig's log: "stars of … set to … from the menu"; no line starting "project-browser" with an exception.
+

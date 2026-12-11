@@ -25,6 +25,8 @@ public class LibraryTest {
    }
 
    public static void main(String[] args) throws Exception {
+      Library.myProjects = () -> null;                                // 0.2.1-dev.2: no Bitwig here
+      Library.bitwigDefault = () -> null;                             // 0.2.1-dev.3: likewise
       Path root = Files.createTempDirectory("pbtest");
       long t0 = 1_700_000_000_000L;
       // song A: three versions, v2 rated 4 with its own artwork, v3 rated 2, tasks on v3, takes on v2
@@ -317,6 +319,10 @@ public class LibraryTest {
       check(cv.stars == 5 && c.stars() == 5, "a rating written: the version's and the project's stars follow");
 
       carry();
+      recordAll();
+      myProjects(lib);
+      oldDefault(lib);
+      starsWritten();
 
       System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
       System.exit(failures == 0 ? 0 : 1);
@@ -448,5 +454,179 @@ public class LibraryTest {
       check(!gone.anything() && !gone.left().isEmpty(), "the version copied from deleted since: nothing, and said");
       Carry.Done nulls = Carry.paste(null, null);
       check(!nulls.anything(), "no versions at all: nothing, no throw");
+   }
+
+   /** 0.2.1-dev.1: Project Preview's "Override default project recorder location", as "Has recordings" counts it. */
+   static void recordAll() throws Exception {
+      long t0 = 1_700_000_000_000L;
+      Path settings = Files.createTempDirectory("pbprefs").resolve("settings.properties");
+      RecordAll.testSettings = settings;
+      try {
+         // a folder for each project (the default)
+         Path root = Files.createTempDirectory("pball");
+         Path masters = Files.createTempDirectory("pbmasters");
+         touch(root.resolve("Song X/song x v1.bwproject"), "x", t0);
+         touch(root.resolve("Song Y/song y.bwproject"), "y", t0);
+         touch(root.resolve("Song Y/master-recordings/song y - 2026-12-01 10.00.00.wav"), "w", t0);
+         touch(root.resolve("Song Y/master-recordings-folders.txt"), "record to: this project\n", t0);
+         touch(masters.resolve("Song X/song x v1 - 2026-12-11 10.00.00.wav"), "w", t0);
+         touch(masters.resolve("Song X/song x v1 - 2026-12-11 11.00.00.wav"), "w", t0);
+         touch(masters.resolve("Song Y/song y - 2026-12-11 10.00.00.wav"), "w", t0);
+         String props = "record.all.folder=" + masters.toString().replace("\\", "\\\\").replace(":", "\\:")
+               + "\nrecord.all.on=true\n";
+         touch(settings, props, t0);
+         Map<String, Integer> got = takes(root);
+         check(got.get("Song X") == 2, "override, a folder each: the project's own folder in it (2): " + got);
+         check(got.get("Song Y") == 2, "override listed whatever the project records to: own 1 + its folder 1: " + got);
+
+         // one folder for all: a take is the project's by its name, the project folder's and the date
+         Path root2 = Files.createTempDirectory("pball2");
+         Path flat = Files.createTempDirectory("pbflat");
+         touch(root2.resolve("Song X/song x v1.bwproject"), "x", t0);
+         touch(root2.resolve("Song Y/song y.bwproject"), "y", t0);
+         touch(flat.resolve("Song X - 2026-12-11 10.00.00.wav"), "w", t0);
+         touch(flat.resolve("song x - 2026-12-11 11.00.00.aif"), "w", t0);            // case ignored
+         touch(flat.resolve("Song X v2 - 2026-12-11 10.00.00.wav"), "w", t0);         // another project's
+         touch(flat.resolve("Song X best take.wav"), "w", t0);                       // renamed: no one's
+         touch(flat.resolve("Song Y - 2026-12-11 10.00.00.wav"), "w", t0);
+         touch(settings, "record.all.folder=" + flat.toString().replace(":", "\\:")
+               + "\nrecord.all.on=true\nrecord.all.subfolders=false\n", t0 + 1000);
+         got = takes(root2);
+         check(got.get("Song X") == 2 && got.get("Song Y") == 1, "override, one folder: each project's by name: " + got);
+
+         // off: ticked off, or no folder
+         Path root3 = Files.createTempDirectory("pball3");
+         touch(root3.resolve("Song X/song x v1.bwproject"), "x", t0);
+         touch(settings, "record.all.folder=" + flat.toString().replace(":", "\\:") + "\n", t0 + 2000);
+         got = takes(root3);
+         check(got.get("Song X") == 0, "override ticked off: not counted: " + got);
+         touch(settings, "record.all.on=true\n", t0 + 3000);
+         Path root4 = Files.createTempDirectory("pball4");
+         touch(root4.resolve("Song X/song x v1.bwproject"), "x", t0);
+         got = takes(root4);
+         check(got.get("Song X") == 0, "override with no folder picked: off: " + got);
+         check(new RecordAll.State(new java.io.File("/m"), true).placeFor(new java.io.File("/p/Song X"))
+               .equals(new java.io.File("/m/Song X")), "a folder each: <folder>/<project folder's name>");
+         check(new RecordAll.State(new java.io.File("/m"), false).belongs("Song X - 2026-12-11 10.00.00.wav",
+               new java.io.File("/p/song x")) && !new RecordAll.State(new java.io.File("/m"), false)
+               .belongs("Song X - 2026-12-11.wav", new java.io.File("/p/Song X")), "a take's name: folder + full date");
+      } finally {
+         RecordAll.testSettings = null;
+      }
+   }
+
+   private static Map<String, Integer> takes(Path root) {
+      Map<String, Integer> out = new java.util.TreeMap<>();
+      for (Library.Project p : Library.scan(List.of(root.toFile()), n -> { })) {
+         out.put(p.name, p.takes());
+      }
+      return out;
+   }
+
+   /** 0.2.1-dev.2: Bitwig's My Projects folder (Settings > Locations), always first in the folders. */
+   static void myProjects(Path lib) throws Exception {
+      Path mine = Files.createTempDirectory("pbmine");
+      Path other = Files.createTempDirectory("pbother");
+      Files.deleteIfExists(lib.resolve("folders.txt"));
+      Library.myProjects = mine::toFile;
+      try {
+         List<Library.Folder> fl = Library.folderList();
+         check(fl.size() == 1 && fl.get(0).path().equals(mine.toFile()) && fl.get(0).on(),
+               "no folders.txt: Bitwig's My Projects alone, scanned: " + fl);
+         check(Library.addFolder(other.toFile()) && Library.folderList().size() == 2
+               && Library.folderList().get(0).path().equals(mine.toFile()), "a folder added: after My Projects");
+         check(!Files.readString(lib.resolve("folders.txt")).contains(mine.toString()),
+               "My Projects isn't written to folders.txt while it is on (it follows Bitwig)");
+         check(!Library.addFolder(mine.toFile()), "My Projects isn't added twice");
+         Library.turn(mine.toFile(), false);
+         check(!Library.folderList().get(0).on() && Library.folders().equals(List.of(other.toFile()))
+               && Files.readString(lib.resolve("folders.txt")).contains(mine.toString()),
+               "My Projects turned off: kept off in folders.txt, not scanned");
+         Library.turn(mine.toFile(), true);
+         Library.turn(mine.toFile(), true);
+         check(Library.folders().equals(List.of(mine.toFile(), other.toFile())), "turned on again: both scanned");
+         Library.removeFolder(mine.toFile());
+         check(Library.folderList().size() == 2 && !Library.folderList().get(0).on(),
+               "Remove on My Projects turns it off (it would come back)");
+         Library.turn(mine.toFile(), true);
+         Path moved = Files.createTempDirectory("pbmoved");
+         Library.myProjects = moved::toFile;                           // the setting changed in Bitwig
+         List<Library.Folder> after = Library.folderList();
+         check(after.get(0).path().equals(moved.toFile()) && after.size() == 2
+               && after.stream().noneMatch(f -> f.path().equals(mine.toFile())),
+               "Bitwig's setting changed: the new folder first, the old one gone: " + after);
+         Files.writeString(lib.resolve("folders.txt"), moved + "\n" + other + "\n");
+         check(Library.folderList().size() == 2, "My Projects also listed by hand: once");
+         Library.myProjects = () -> new java.io.File("/no/such/folder");
+         check(Library.folderList().size() == 1 && Library.folderList().get(0).path().equals(other.toFile()),
+               "a My Projects folder that isn't there: not listed (dev.3: the list file keeps it only while off)");
+         Library.myProjects = () -> { throw new IllegalStateException("no Bitwig"); };
+         check(Library.myProjectsFolder() == null, "Bitwig can't be asked: none, no throw");
+      } finally {
+         Library.myProjects = () -> null;
+         Files.deleteIfExists(lib.resolve("folders.txt"));
+      }
+   }
+
+   /** 0.2.1-dev.3: an older build's folders.txt: its first folder, Bitwig's default put there by the build, left out once. */
+   static void oldDefault(Path lib) throws Exception {
+      Path def = Files.createTempDirectory("pbdefault");
+      Path mine = Files.createTempDirectory("pbmine3");
+      Path other = Files.createTempDirectory("pbother3");
+      Path list = lib.resolve("folders.txt");
+      String head = "# Project Browser scans these folders, one a line; \"#off\" and a tab before a folder: not scanned.\n";
+      Library.bitwigDefault = def::toFile;
+      try {
+         Library.myProjects = mine::toFile;
+         Files.writeString(list, head + def + "\n" + other + "\n");             // as dev.1 wrote it
+         List<Library.Folder> fl = Library.folderList();
+         check(fl.size() == 2 && fl.get(0).path().equals(mine.toFile()) && fl.get(1).path().equals(other.toFile()),
+               "older list: the default folder it starts with left out, My Projects + the one added: " + fl);
+         String now = Files.readString(list);
+         check(now.contains(Library.FROM_BITWIG) && !now.contains(def.toString()) && now.contains(other.toString()),
+               "older list: written again, marked, without the default folder");
+         check(Library.addFolder(def.toFile()) && Library.folderList().size() == 3, "the default folder added back by hand");
+         Files.writeString(list, Files.readString(list).replace(other + "\n", "") + other + "\n");
+         List<Library.Folder> kept = Library.folderList();
+         check(kept.size() == 3 && kept.stream().anyMatch(f -> f.path().equals(def.toFile())),
+               "a marked list: the default folder added by hand stays, even first: " + kept);
+
+         Files.writeString(list, head + mine + "\n" + other + "\n");             // default = My Projects (unchanged)
+         Library.bitwigDefault = mine::toFile;
+         List<Library.Folder> same = Library.folderList();
+         check(same.size() == 2 && same.get(0).path().equals(mine.toFile()) && same.get(0).on(),
+               "older list whose default is My Projects: nothing left out");
+         check(!Files.readString(list).contains(mine.toString()), "... and My Projects no longer written (it follows Bitwig)");
+
+         Library.bitwigDefault = def::toFile;
+         Files.writeString(list, head + other + "\n" + def + "\n");               // the default not first: added by hand
+         check(Library.folderList().size() == 3, "older list with the default folder not first: kept");
+
+         Library.myProjects = () -> null;                              // Bitwig's My Projects not known yet
+         Files.writeString(list, head + def + "\n" + other + "\n");
+         check(Library.folderList().size() == 2 && !Files.readString(list).contains(Library.FROM_BITWIG),
+               "My Projects not known: nothing left out, nothing written (done at a later read)");
+      } finally {
+         Library.myProjects = () -> null;
+         Library.bitwigDefault = () -> null;
+         Files.deleteIfExists(list);
+      }
+   }
+
+   /** 0.2.1-dev.4: stars set from the right-click menu, written as Project Preview writes them. */
+   static void starsWritten() throws Exception {
+      Path dir = Files.createTempDirectory("pbstars");
+      java.io.File v = dir.resolve("Ünïcode song v2.bwproject").toFile();
+      Files.writeString(v.toPath(), "x");
+      java.io.File rating = Library.ratingFile(v);
+      check(Library.writeStars(v, 3) && Files.readString(rating.toPath()).equals("3\n")
+            && Library.readStars(rating) == 3, "3 stars written as Project Preview writes them (\"3\" and a new line)");
+      check(Library.writeStars(v, 5) && Library.readStars(rating) == 5, "5 stars over 3");
+      check(Library.writeStars(v, 0) && !rating.exists() && Library.readStars(rating) == 0, "no stars: the file removed");
+      check(Library.writeStars(v, 0), "no stars again, no file: fine");
+      check(Library.writeStars(v, 9) && !rating.exists(), "a number out of 1 to 5: no stars");
+      check(!dir.resolve(rating.getName() + ".writing").toFile().exists(), "no passing file left beside it");
+      java.io.File gone = dir.resolve("no such folder/x.bwproject").toFile();
+      check(!Library.writeStars(gone, 2), "a folder that isn't there: not written, no throw");
    }
 }

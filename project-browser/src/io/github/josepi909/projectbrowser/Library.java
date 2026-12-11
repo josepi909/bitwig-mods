@@ -251,9 +251,9 @@ final class Library {
    }
 
    /**
-    * The folders as folders.txt lists them, on and off, in its order (blank lines and other lines starting
-    * with # left out). With no folders.txt yet: Bitwig's usual projects folder, written there for next time.
-    * A folders.txt with no folders in it scans nothing (they were all removed).
+    * The folders: Bitwig's My Projects folder first (0.2.1-dev.2, see myProjectsFolder), then the ones
+    * folders.txt lists, on and off, in its order (blank lines and other lines starting with # left out).
+    * folders.txt keeps My Projects only while it is turned off.
     */
    static synchronized List<Folder> folderList() {
       try {
@@ -307,9 +307,20 @@ final class Library {
       if (there < 0) {                                                 // dev.36: not known: nothing read, nothing
          throw new IOException("can't tell whether " + FOLDERS + " is there");   // written (see there())
       }
+      File mine = myProjectsFolder();                                  // 0.2.1-dev.2: Bitwig's My Projects, first;
+      if (mine != null) {                                              // folders.txt says only whether it is off
+         out.add(new Folder(mine, true));
+      }
+      boolean marked = false;                                          // 0.2.1-dev.3: written by this build or later
+      boolean firstSeen = false;
+      File dropped = null;
       if (there > 0) {
          for (String line : lines(list)) {
             String s = line.replace("\uFEFF", "").strip();
+            if (s.equals(FROM_BITWIG)) {
+               marked = true;
+               continue;
+            }
             boolean off = s.startsWith(OFF.strip()) && s.length() > OFF.strip().length()
                   && Character.isWhitespace(s.charAt(OFF.strip().length()));
             String path = off ? s.substring(OFF.strip().length()).strip() : s;
@@ -317,21 +328,76 @@ final class Library {
                continue;
             }
             File f = new File(path);
-            if (out.stream().noneMatch(o -> o.path().equals(f))) {
+            boolean first = !firstSeen;
+            firstSeen = true;
+            if (first && !marked && mine != null && !f.equals(mine) && oldDefault(f)) {
+               dropped = f;                                            // 0.2.1-dev.3: see FROM_BITWIG
+               continue;
+            }
+            if (mine != null && f.equals(mine)) {
+               out.set(0, new Folder(mine, !off));                     // listed by hand too: its tick as kept
+            } else if (out.stream().noneMatch(o -> o.path().equals(f))) {
                out.add(new Folder(f, !off));
             }
          }
-      } else {                                                         // certainly no folders.txt yet (or no
-         File usual = usualFolder();                                   // library folder): Bitwig's own folder
-         if (usual != null) {
-            out.add(new Folder(usual, true));
-            if (list != null) {
-               saveFolders(out);
-            }
-         }
+      }                                                                // no folders.txt yet: Bitwig's My Projects
+      foldersRead = List.copyOf(out);                                  // alone (up to dev.1 a fixed Documents/
+      if (there > 0 && !marked && mine != null) {                      // Bitwig Studio/Projects, written there)
+         saveFolders(out);                                             // 0.2.1-dev.3: looked at once, now marked
+         ProjectBrowser.log(dropped == null ? FOLDERS + " from an older build: kept as it was"
+               : FOLDERS + " from an older build: its first folder, " + dropped + ", was put there by the build"
+               + " (Bitwig's default projects folder), not by hand, and isn't Bitwig's My Projects now ("
+               + mine + "): left out", null);
       }
-      foldersRead = List.copyOf(out);
       return out;
+   }
+
+   /**
+    * 0.2.1-dev.3 (reported: "i have changed my projoect location in BW settings,. restarted but its still showing
+    * the other projects"): up to 0.2.1-dev.1 the Browser wrote Bitwig's default projects folder (Documents/
+    * Bitwig Studio/Projects) as folders.txt's first folder at its first run, and dev.2 then kept it as a
+    * folder added by hand, scanned beside the My Projects folder set in Bitwig. So a folders.txt without this
+    * line (an older build's) is looked at once: its first folder, when it is that default folder and not
+    * Bitwig's My Projects now, is left out (a build put it there; "+ Add folder…" adds it back), and the file
+    * is written again with this line, so it is never done twice. Not while Bitwig's My Projects isn't known.
+    */
+   static final String FROM_BITWIG = "# My Projects comes from Bitwig's settings (Locations); 0.2.1-dev.3";
+
+   /** 0.2.1-dev.3: Bitwig's default projects folder (TL.Esj()); the tests set their own (null: none). */
+   static volatile java.util.function.Supplier<File> bitwigDefault = () -> MyProjects.defaultFolder();
+
+   /** Whether a folder is the one older builds wrote first: Documents/Bitwig Studio/Projects, as they made it or as Bitwig does. */
+   private static boolean oldDefault(File f) {
+      try {
+         File usual = new File(System.getProperty("user.home"),
+               "Documents" + File.separator + "Bitwig Studio" + File.separator + "Projects");
+         File bitwigs = bitwigDefault.get();
+         return f.equals(usual) || (bitwigs != null && f.equals(bitwigs));
+      } catch (Throwable t) {
+         ProjectBrowser.once("Bitwig's default projects folder", t);
+         return false;
+      }
+   }
+
+   /**
+    * 0.2.1-dev.2: where Bitwig's My Projects folder comes from: Bitwig's own setting (MyProjects.folder()).
+    * The tests set their own (null: none).
+    */
+   static volatile java.util.function.Supplier<File> myProjects = () -> MyProjects.folder();
+
+   /**
+    * Bitwig's My Projects folder (Settings > Locations), if it is there: the first of the folders, always
+    * listed, scanned unless turned off; it follows the setting when that changes. Null: none (not there, or
+    * Bitwig's preferences not read yet).
+    */
+   static File myProjectsFolder() {
+      try {
+         File f = myProjects.get();
+         return f != null && f.isDirectory() ? f : null;
+      } catch (Throwable t) {
+         ProjectBrowser.once("Bitwig's My Projects folder", t);
+         return null;
+      }
    }
 
    /** The list to change and write back; null when folders.txt can't be read now (nothing is written then). */
@@ -370,8 +436,12 @@ final class Library {
          return;
       }
       StringBuilder s = new StringBuilder("# Project Browser scans these folders, one a line; \"#off\" and a tab before a"
-            + " folder: not scanned.\n");
+            + " folder: not scanned.\n" + FROM_BITWIG + "\n");
+      File mine = myProjectsFolder();
       for (Folder f : folders) {
+         if (f.on() && f.path().equals(mine)) {
+            continue;                                                  // 0.2.1-dev.2: Bitwig's, listed anyway
+         }
          s.append(f.on() ? "" : OFF).append(f.path().getPath()).append('\n');
       }
       try {
@@ -417,11 +487,15 @@ final class Library {
       if (now == null) {
          return;
       }
+      if (folder != null && folder.equals(myProjectsFolder())) {       // 0.2.1-dev.2: Bitwig's My Projects is
+         turn(folder, false);                                          // always listed: taken out = turned off
+         return;
+      }
       now.removeIf(f -> f.path().equals(folder));
       saveFolders(now);
    }
 
-   /** Bitwig's usual projects folder, if it is there. */
+   /** Bitwig's usual projects folder, if it is there (0.2.1-dev.2: only when Bitwig can't be asked for its own). */
    static File usualFolder() {
       File f = new File(System.getProperty("user.home"),
             "Documents" + File.separator + "Bitwig Studio" + File.separator + "Projects");
@@ -1376,13 +1450,16 @@ final class Library {
       Map<File, Integer> takes = new HashMap<>();                      // a folder -> its takes, as Project Preview
       Map<File, Integer> others = new HashMap<>();                     // lists them; another folder listed once
       long[] spent = {0};
+      RecordAll.State all = RecordAll.read();                          // 0.2.1-dev.1: Project Preview's override
+      Map<File, String[]> shared = new HashMap<>();                    // ... its shared folder's names, listed once
       for (int i = 0; i < found.size(); i++) {
          File file = found.get(i);
          File folder = file.getParentFile();
          String k = key(folder, stem(file.getName()));
          Integer recorded = takes.get(folder);
          if (recorded == null) {
-            recorded = takesOf(folder, ownTakes.get(folder), sourceFiles.get(folder), stamps, nowUs, others, spent);
+            recorded = takesOf(folder, ownTakes.get(folder), sourceFiles.get(folder), stamps, nowUs, others, spent, all,
+                  shared);
             takes.put(folder, recorded);
          }
          Version made = new Version(file, sizes.get(i)[0], sizes.get(i)[1], held(ratings.get(k), true, stamps, before, now, nowUs),
@@ -1582,11 +1659,11 @@ final class Library {
     * the folder recorded to, MOST_TAKES of each at the most. "Has recordings" is this above nothing.
     */
    private static int takesOf(File folder, List<String> ownNames, File sourcesFile, Map<File, long[]> stamps, long nowUs,
-         Map<File, Integer> others, long[] spent) {
+         Map<File, Integer> others, long[] spent, RecordAll.State all, Map<File, String[]> shared) {
       try {
          Listed listed = sourcesFile == null ? NO_SOURCES : sources(sourcesFile, stamps.get(sourcesFile), nowUs);
          int takes = listed.own() && ownNames != null ? takesIn(ownNames) : 0;
-         if (listed == NO_SOURCES || folder == null) {
+         if (folder == null) {
             return takes;
          }
          File mine = new File(folder, "master-recordings").getAbsoluteFile();
@@ -1596,15 +1673,64 @@ final class Library {
                takes += Math.min(MOST_TAKES, takesInOther(other, others, spent));
             }
          }
-         String to = listed.recordTo();
-         if (to != null && !listed.folders().contains(to) && !new File(to).getAbsoluteFile().equals(mine)) {
+         String to = listed.recordTo();                                // "this project" (0.2.1): Bitwig's own
+         if (to != null && !to.equalsIgnoreCase("this project") && !listed.folders().contains(to)
+               && !new File(to).getAbsoluteFile().equals(mine)) {
             takes += Math.min(MOST_TAKES, takesInOther(new File(to), others, spent));
+         }
+         // 0.2.1-dev.1: Project Preview's override (its Sources.of): the place every project records to,
+         // listed for every project unless its list has it already (shown, hidden or as where it records)
+         File place = all == null ? null : all.placeFor(folder);
+         if (place != null && !place.equals(mine)) {
+            boolean listedAlready = to != null && new File(to).getAbsoluteFile().equals(place);
+            for (String path : listed.folders()) {
+               listedAlready |= new File(path).getAbsoluteFile().equals(place);
+            }
+            if (!listedAlready) {
+               takes += Math.min(MOST_TAKES, all.shared(place) ? takesInShared(place, folder, all, shared, spent)
+                     : takesInOther(place, others, spent));
+            }
          }
          return takes;
       } catch (Throwable t) {
          ProjectBrowser.once("counting a project's master recordings", t);
          return 0;
       }
+   }
+
+   /** The shared folder's names as last listed: used when a scan has no time left to list it. */
+   private static final Map<File, String[]> SHARED_HELD = new java.util.concurrent.ConcurrentHashMap<>();
+
+   /**
+    * 0.2.1-dev.1: a project folder's takes in the override's shared folder (every project's takes side by
+    * side): those named after the project folder and the recorder's date (Project Preview's RecordAll). The
+    * folder is listed once a scan, within the OTHERS_NS other folders get.
+    */
+   private static int takesInShared(File place, File projectFolder, RecordAll.State all, Map<File, String[]> shared,
+         long[] spent) {
+      String[] names = shared.get(place);
+      if (names == null) {
+         if (spent[0] > OTHERS_NS) {
+            names = SHARED_HELD.getOrDefault(place, new String[0]);
+         } else {
+            long started = System.nanoTime();
+            names = place.list();
+            spent[0] += System.nanoTime() - started;
+            names = names == null ? new String[0] : names;
+            if (SHARED_HELD.size() > 50) {
+               SHARED_HELD.clear();
+            }
+            SHARED_HELD.put(place, names);
+         }
+         shared.put(place, names);
+      }
+      List<String> own = new ArrayList<>();
+      for (String n : names) {
+         if (all.belongs(n, projectFolder)) {
+            own.add(n);
+         }
+      }
+      return takesIn(own);
    }
 
    /**
@@ -1803,6 +1929,26 @@ final class Library {
    /** A version's rating file, as Project Preview names it. */
    static File ratingFile(File version) {
       return new File(version.getParentFile(), stem(version.getName()) + ".rating.txt");
+   }
+
+   /**
+    * 0.2.1-dev.4: a version's stars set from the Browser's right-click menu, written as Project Preview writes
+    * them (Rating.write): "<version>.rating.txt" beside it holding the number; 0 removes the file. Whether it
+    * was written (false: logged).
+    */
+   static boolean writeStars(File version, int stars) {
+      try {
+         File rating = ratingFile(version);
+         if (stars >= 1 && stars <= 5) {
+            write(rating.toPath(), stars + "\n");
+         } else {
+            Files.deleteIfExists(rating.toPath());
+         }
+         return true;
+      } catch (Throwable t) {
+         ProjectBrowser.log("couldn't write the stars of " + version, t);
+         return false;
+      }
    }
 
    private static final Comparator<Version> NEWEST_FIRST = Comparator.comparingLong((Version v) -> v.modified).reversed()
