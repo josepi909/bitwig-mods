@@ -703,3 +703,103 @@ Have a scratch folder ready, e.g. `~/Music/Masters`.
 5. Another project chosen while a star is being set: the card shows the new project's own stars.
 6. Bitwig's log: "stars of … changed in their file: a -> b" for 2 and 3; no line starting "project-preview"
    with an exception.
+
+## THE PROJECT PANEL'S NOTES & TASKS (0.3.0-dev.1)
+
+Open a saved project and show the Project Panel (the one with Settings, Info, Sections, Files, Plug-ins).
+
+1. Above Project Remotes: "Project Notes & Tasks" with a fold arrow; under it the artwork square, five stars,
+   seven colour dots (only with Project Browser installed), then the NOTES and TASKS cards: the same as the
+   Dashboard shows for this project.
+2. Info tab: the cards take the room under the fields. The dark box under Copyright (Bitwig's own Comments
+   box) is small, not a big gap. Click in it: it still takes typing (Bitwig's own; nothing to keep).
+3. Sections, Files, Plug-ins: the list gets most of the height and the section is shorter. Back to Info: the
+   section grows again (within half a second).
+4. Type a note. Space and letters type; they don't start playback or other shortcuts. Open the Dashboard:
+   its card for this project has the note.
+5. Tasks: add one, tick one, pin one. The Dashboard shows the same.
+6. Stars: click the 4th, four go orange. Click it again: none. The Dashboard shows the same.
+7. Colour: click a dot, it gets a white ring. Project Browser shows that colour at its next scan (or the next
+   time the Dashboard opens). Click it again: no colour.
+8. Artwork: click the square (or drop an image on it): the image shows. The pencil changes it, the cross
+   removes it. The Dashboard shows the same.
+9. On the Dashboard, change the open project's stars and its note, then close the Dashboard: the panel shows
+   both within about 2 seconds.
+10. The fold arrow: the section folds to its title and the page above gets the room. Restart Bitwig: still
+    folded. Unfold.
+11. File > New: "Save the project to keep notes, tasks, stars and artwork here." Save it: empty cards, no
+    stars, an empty artwork square.
+12. Save As (a new version): the section follows the new file (its own notes, empty, as on the Dashboard).
+13. Two projects open in tabs: each one's panel shows its own project.
+14. Right-click a card: Copy and Paste Notes, Tasks and Artwork work as on the Dashboard.
+15. Bitwig's log: lines "Project Panel section on tab N: …" (the heights each tab gets: send them, they tune
+    the room); no line starting "project-preview" with an exception.
+
+## THE PANEL'S SECTION ON INFO ONLY, FITTED; NOTES FOLLOW THEIR FILE (0.3.0-dev.2)
+
+1. Settings, Sections, Files, Plug-ins: no "Project Notes & Tasks"; the lists have their whole height as
+   before. Info: the section shows at once (no half-second wait).
+2. Info: the section sits close under Copyright (Bitwig's Comments box as small as Bitwig lets it be: does it
+   still show a line you can click in?). The notes card is as tall as its text plus about three empty lines;
+   the tasks card as tall as its tasks and the add row, no empty space. What's spare is under the section.
+3. Type a few lines into the notes: the card grows with them. Add tasks: the tasks card grows; remove some:
+   it shrinks.
+4. Very long notes (or many tasks): the card stops growing at about 480 px and scrolls inside.
+5. Right-click the artwork, the stars, the notes or the tasks (also an empty tasks card): Copy Notes, Tasks and
+   Artwork. Save As a new version: the section shows the new version, empty. Right-click: Paste … from the old
+   one: notes, tasks and artwork show at once.
+6. Notes changed elsewhere: change the open project's note on the Dashboard, close it: the panel's note shows
+   the change within a second. Change it in the panel, open the Dashboard (same project selected): its card
+   shows the change within a second. Typing in either is never undone.
+7. Artwork changed on the Dashboard or pasted there: the panel shows it within about 2 seconds.
+8. Stars and colour as in dev.1.
+9. Bitwig's log: one line "Project Panel, Info tab (device px): page …, its Comments box …, section …"
+   (send it); no line starting "project-preview" with an exception.
+
+## THE PANEL'S SECTION AT THE BOTTOM; NOTES AND TASKS FOLD ON THEIR OWN (0.3.0-dev.3)
+
+1. Info tab: Bitwig's fields at the top, its Comments box under them stretching as without the mod; our
+   section at the very bottom, no empty space under it.
+2. "Project Notes & Tasks" is a plain heading: no arrow, a click does nothing.
+3. The NOTES card has a fold arrow left of its label; so has TASKS. Click Notes' arrow: the notes card shrinks to
+   its label line, the Comments box gets the room. Click again: back. Same for Tasks (folded it shows "2 of 5
+   done" at the right of its label line).
+4. Fold one, switch project (or quit and reopen Bitwig): it is still folded. The Dashboard's cards don't fold
+   this way (unchanged).
+5. Long notes and many tasks: the section never takes more than half the Info tab; the cards scroll inside.
+   Make the Bitwig window shorter: the cards get smaller with it; taller: they get their full height back.
+6. Typing new lines: the notes card grows (up to that half), about three spare lines under the text.
+7. As in dev.2: Info tab only; notes follow their file; Copy / Paste on a right-click anywhere in the section.
+8. Bitwig's comments stay in sight: type 10 or so lines in Bitwig's Comments box (or open a project that has
+   them). All of them show, with a spare line under them; our cards get smaller to make room (never under about
+   3 lines each) and scroll inside. Type more lines: within half a second our cards shrink again. Delete them:
+   our cards get their room back (up to half the tab).
+9. Small screen: make the Bitwig window short (or try a laptop screen) with long Bitwig comments: Bitwig's
+   comments first, our cards smallest. Folding one of our cards gives the other its room.
+10. Bitwig's log: one "Project Panel, Info tab (device px)" line about 2 s after the cards show, with the
+   Comments box's lines, what the page needs, what the cards ask for and their room (send it if anything looks
+   wrong); no "project-preview" exception lines.
+
+## OUR CARDS GET ALL THE ROOM BITWIG'S COMMENTS DON'T NEED (0.3.0-dev.4)
+
+1. A project with no Bitwig comments: the Comments box is three lines tall; our notes and tasks cards show all
+   their text and tasks (no scroll bar), unless the screen really is too short.
+2. Type comments in Bitwig's box: each new line makes the box a line taller and our cards a line shorter, within
+   half a second; two empty lines stay under the last comment. Delete them: our cards get the room back.
+3. Very long comments on a short window: Bitwig's comments first, our cards at their smallest (about 3 lines).
+4. As in dev.3: section at the bottom, Notes and Tasks fold on their own, title a plain heading.
+5. Bitwig's log: the "Project Panel, Info tab (device px)" line: "their room" now near the tab's height less
+   the page's need (not half the tab).
+
+## ONE SPARE LINE EACH; USE ALL SPACE (0.3.0-dev.5)
+
+1. Our notes card: one empty line under the last line of text to type into (dev.4: about three).
+2. Bitwig's Comments box, empty: one line tall. With comments: all their lines and one empty line under them.
+   Less padding round them than dev.4.
+3. Right-click the artwork, the stars or the colours: "Use All Space" (no tick), then Copy / Paste.
+4. Click it: Bitwig's Comments box shrinks to one line (even with many comments: it scrolls), our notes card
+   takes the rest of the tab; the tasks card stays as tall as its tasks. Right-click again: "Use All Space"
+   ticked; click: back as in 2.
+5. Use All Space on, notes folded: the tasks card takes the rest. Both folded: Bitwig's box gets it back.
+6. Use All Space is kept: switch project, restart Bitwig: still on.
+7. Bitwig's log: the "Project Panel, Info tab" line ends "; Use All Space on" while it is; no exception lines.

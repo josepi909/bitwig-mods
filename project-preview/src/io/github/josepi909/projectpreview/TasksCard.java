@@ -66,6 +66,11 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    private final dnI count = dnI.meo();      // "2 of 5 done", at the bottom
    private dWb countRow;                     // ... its row: out of sight in the cards' compact view (compact)
    private boolean compact;
+   private dnI arrowSpot;                    // the fold arrow, left of the label (null: a card that doesn't fold)
+   private dnI foldedCount;                  // "2 of 5 done" beside the label while folded (null: no fold)
+   private boolean folded;                   // folded to its label row (the Project Panel's cards: fold)
+   private long foldedHeight;                // ... its height then (logical px)
+   private String countText = "";            // "2 of 5 done", or "" with no task
    private final dnI adding = dnI.meo();     // the add row (after the last task), or why there is none
    private final ListArea area = new ListArea();
    private ecV field;                        // the add row's field: emptied after each task added (see empty)
@@ -88,8 +93,13 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
 
    /** With the tasks file's text already read (off the UI thread), or null to read it here. */
    static dve card(Supplier<File> project, long width, long height, String text, Carry.Pair pair) {
+      return card(project, width, height, text, pair, false);
+   }
+
+   /** With foldable: a place for a fold arrow left of the label (0.3.0-dev.3, the Project Panel's card: fold). */
+   static dve card(Supplier<File> project, long width, long height, String text, Carry.Pair pair, boolean foldable) {
       try {
-         TasksCard card = new TasksCard(project, width, height, text);
+         TasksCard card = new TasksCard(project, width, height, text, foldable);
          card.pair = pair;
          if (pair != null) {
             pair.tasks = card;                                         // Copy and Paste Notes, Tasks and Artwork (Carry)
@@ -101,7 +111,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       }
    }
 
-   private TasksCard(Supplier<File> project, long width, long height, String text) {
+   private TasksCard(Supplier<File> project, long width, long height, String text, boolean foldable) {
       super();
       this.project = project;
       this.width = width;
@@ -109,9 +119,17 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
       FzB(IBe.MRY);                                                    // a column
       H_();
 
-      dWb top = dWb.IwV(2);                                            // a row: the label
+      dWb top = dWb.IwV(foldable ? 0 : 2);                             // a row: the label
+      if (foldable) {
+         arrowSpot = dnI.meo();
+         top.HL(dnF.cfM(arrowSpot, 0, 2, 0, 0));                       // the fold arrow, then the label
+      }
       top.HL(dnF.cfM(Panel.label("Tasks"), 3, 0, 0, 0));
       top.JJY();
+      if (foldable) {
+         foldedCount = dnI.meo();                                      // how many are done, while folded
+         top.HL(foldedCount);
+      }
       dWb bottom = dWb.IwV(0);                                         // a row: ... how many are done, at the right
       bottom.JJY();
       bottom.HL(count);
@@ -157,7 +175,32 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
     */
    private void countRowShown() {
       if (countRow != null) {
-         countRow.t_(!compact && !tasks.isEmpty());
+         countRow.t_(!compact && !folded && !tasks.isEmpty());
+      }
+      if (foldedCount != null) {
+         foldedCount.cfM(folded && !countText.isEmpty()
+               ? dnF.cfM(Panel.label(countText), 0, COUNT_PAD, 0, 0) : Panel.small(""));
+      }
+   }
+
+   /**
+    * 0.3.0-dev.3 (asked: "collapse should be on note and tasks separately"): folded, the card is its label row
+    * (the arrow, TASKS, how many are done at the right) and the given height; open, as before. The arrow
+    * calls click. The tasks, the add row and the count under them are out of sight while folded.
+    */
+   void fold(boolean now, long height, Runnable click) {
+      try {
+         if (arrowSpot == null || L_()) {
+            return;
+         }
+         folded = now;
+         foldedHeight = height;
+         arrowSpot.cfM(new Panel.FoldButton(now, click));
+         area.t_(!now);
+         countRowShown();
+         iQ_();                                                        // its sizes asked again (mL_)
+      } catch (Throwable t) {
+         ProjectPreview.once("folding the tasks card", t);
       }
    }
 
@@ -649,6 +692,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
             done += task.done() && !task.pinned() ? 1 : 0;             // do, until it is unpinned and ticked
          }
          count.cfM(n == 0 ? Panel.small("") : dnF.cfM(Panel.label(done + " of " + n + " done"), 0, COUNT_PAD, 0, 0));
+         countText = n == 0 ? "" : done + " of " + n + " done";
          countRowShown();
          List<dAa> pins = new ArrayList<>();                          // tinted once made
 
@@ -1328,7 +1372,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
     */
    private void measure() {
       try {
-         if (need == null || yiX() <= 0 || area.yiX() <= 0 || adding.yiX() <= 0) {
+         if (need == null || folded || yiX() <= 0 || area.yiX() <= 0 || adding.yiX() <= 0) {
             return;
          }
          long device = yiX() - area.yiX() + area.holder.yiX() + eLY(ADD_GAP) + adding.yiX() + eLY(2L);
@@ -1344,6 +1388,9 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
 
    @Override
    public tfK mL_() {                                                  // room for the label, a line and the field
+      if (folded) {
+         return new tfK(0, eLY(foldedHeight));                         // its label row
+      }
       return height < 0 ? new tfK(0, eLY(LEAST)) : new tfK(0, eLY(height));   // (ROW_HEIGHT * 5 until dev.7)
    }
 

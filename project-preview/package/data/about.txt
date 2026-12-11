@@ -1,0 +1,3 @@
+Project Preview's data folder. Nothing is kept here yet: it is how Project Preview
+finds Project Browser's library beside it, to show and set a project's colour in
+the Project Panel.

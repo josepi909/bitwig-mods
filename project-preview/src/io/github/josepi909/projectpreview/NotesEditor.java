@@ -3,6 +3,7 @@ package io.github.josepi909.projectpreview;
 import bitwig.obf.dKW;                                                  // a right-click menu, as it is made
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dnF;                                                  // a padding around one widget: left, right, top, bottom
+import bitwig.obf.dnI;                                                  // a holder of one widget, swapped
 import bitwig.obf.dve;                                                  // a widget
 import bitwig.obf.ecM;                                                  // told of each change to a text
 import bitwig.obf.ecR;                                                  // Bitwig's multi-line text editor
@@ -41,7 +42,7 @@ import java.util.function.Supplier;
  * it sits in a card painted like the Tempo and Key tiles, under a NOTES label, its text in the style's
  * light text colour.
  */
-final class NotesEditor extends ecR {
+final class NotesEditor extends ecR implements Recorder.OnScreen {
    private static final long LOOK_EVERY_NS = 1_000_000_000L;
    private static final int LINE_GAP = 3;    // px more between the notes' lines than Bitwig's texts have
 
@@ -58,6 +59,12 @@ final class NotesEditor extends ecR {
    private int shownTo = -1;
    private ehY spaced;                       // the notes' text style: Bitwig's, LINE_GAP more between lines
    private Carry.Pair pair;                  // the tasks card beside it, for Copy and Paste Notes, Tasks and Artwork
+   private volatile boolean onScreen;        // shown: its file is followed (see follow)
+   private int changes;                      // edits made in it (typing, a paste, a bullet): see follow
+   private boolean following;                // its text being put as the file has it: not an edit
+   private boolean looking;                  // a look at the file under way (UI thread only)
+   private File stampFor;                    // the file the stamp below is of
+   private String stamp;                     // its notes file's size and date when last read
 
    /**
     * The notes in a card like the Tempo and Key tiles: a NOTES label over the editor, on the tiles' grey.
@@ -66,13 +73,30 @@ final class NotesEditor extends ecR {
    /** With the note's text already read (off the UI thread), or null to read it here. */
    static dve card(Supplier<File> project, long width, long height, String note, Consumer<String> makeTask,
          Carry.Pair pair) {
+      return card(project, width, height, note, makeTask, pair, false);
+   }
+
+   /** With foldable: a place for a fold arrow left of the label (0.3.0-dev.3, the Project Panel's card: Card.fold). */
+   static dve card(Supplier<File> project, long width, long height, String note, Consumer<String> makeTask,
+         Carry.Pair pair, boolean foldable) {
       try {
          dWb column = dWb.UNj(2);                                      // a column
-         column.HL(dnF.cfM(Panel.label("Notes"), 3, 0, 0, Panel.UNDER_LABEL));   // in line with the editor's text;
-                                                                       // the first line in line with the other cards'
+         dnI arrow = null;
+         dve label = dnF.cfM(Panel.label("Notes"), 3, 0, 0, Panel.UNDER_LABEL);   // in line with the editor's text;
+         if (foldable) {                                               // the first line in line with the other cards'
+            arrow = dnI.meo();
+            dWb row = dWb.IwV(0);                                      // the fold arrow, then the label
+            row.HL(dnF.cfM(arrow, 0, 2, 0, 0));
+            row.HL(label);
+            row.JJY();
+            label = row;
+         }
+         column.HL(label);
          dve editor = create(project, Math.max(60L, width - 14), -1, note, makeTask, pair);
          column.cfM(editor, 1.0f);                                     // the rest
          Card card = new Card(dnF.cfM(column, 7, 7, 9, 5), width, height);
+         card.arrowSpot = arrow;
+         card.editorShown = editor;
          if (editor instanceof NotesEditor made) {                     // the card's height for all the notes, told
             card.editor = made;                                        // as the editor draws (see Card.measure)
             made.card = card;
@@ -89,6 +113,10 @@ final class NotesEditor extends ecR {
       private final long width;               // logical px
       private final long height;              // logical px; below 0: as big as it is given
       private NotesEditor editor;             // the editor in it (null: none could be made)
+      private dnI arrowSpot;                  // the fold arrow, left of the label (null: a card that doesn't fold)
+      private dve editorShown;                // the editor, or what shows in its place: out of sight while folded
+      private boolean folded;
+      private long foldedHeight;              // logical px: its height while folded
       /** Told the height (logical px) the card needs to show all its notes, when that changes (see Fold). */
       java.util.function.LongConsumer need;
       private final Fold.Need told = new Fold.Need();
@@ -100,7 +128,7 @@ final class NotesEditor extends ecR {
        */
       void measure(int lines, long line) {
          try {
-            if (need == null || editor == null || line <= 0 || yiX() <= 0 || editor.yiX() <= 0) {
+            if (need == null || folded || editor == null || line <= 0 || yiX() <= 0 || editor.yiX() <= 0) {
                return;
             }
             long device = yiX() - editor.yiX() + Math.max(1, lines) * line + eLY(10L);
@@ -123,8 +151,32 @@ final class NotesEditor extends ecR {
          HL(content);
       }
 
+      /**
+       * 0.3.0-dev.3 (asked: "collapse should be on note and tasks separately"): folded, the card is its label row
+       * (the arrow and NOTES) and the given height, the editor out of sight; open, as before. The arrow calls click.
+       */
+      void fold(boolean now, long height, Runnable click) {
+         try {
+            if (arrowSpot == null || L_()) {
+               return;
+            }
+            folded = now;
+            foldedHeight = height;
+            arrowSpot.cfM(new Panel.FoldButton(now, click));
+            if (editorShown != null) {
+               editorShown.t_(!now);
+            }
+            iQ_();                                                     // its sizes asked again (mL_)
+         } catch (Throwable t) {
+            ProjectPreview.once("folding the notes card", t);
+         }
+      }
+
       @Override
       public tfK mL_() {
+         if (folded) {
+            return new tfK(0, eLY(foldedHeight));                      // its label row
+         }
          return height < 0 ? new tfK(0, eLY(60)) : new tfK(0, eLY(height));
       }
 
@@ -216,6 +268,7 @@ final class NotesEditor extends ecR {
       }
       H_();
       plain();
+      Recorder.follow(this, NotesEditor::follow);                      // twice a second while on the screen
    }
 
    /** Each time Bitwig gives the editor its style: the style, then no background on its frame. */
@@ -476,6 +529,10 @@ final class NotesEditor extends ecR {
    }
 
    void changed() {
+      if (following) {
+         return;                                                       // the file's own text, put in: not saved back
+      }
+      changes++;
       try {
          File file = ask(project);
          if (file != null) {
@@ -501,6 +558,123 @@ final class NotesEditor extends ecR {
             Notes.later(file, note);
          }
          savedFor = file;
+      }
+   }
+
+   /**
+    * 0.3.0-dev.2 (with the Project Panel's notes: "tasks update immediately, but the notes are not
+    * updating"): twice a second while on the screen, the note as its file now has it, as the tasks card follows
+    * its list (TasksCard.tick). Up to dev.1 a card read its note only when it was made: a note changed in the
+    * other place (the Dashboard's card, the Project Panel's, another program) showed only when a project was
+    * clicked again, and typing in the old text then wrote it over the change. The file's size and date are
+    * asked first, off the UI thread, and it is read only when they changed (or while another card's text waits
+    * to be written, or for 3 s after a change: a disk that keeps whole seconds); Notes.read gives a text
+    * waiting to be written before the disk's. Shown only if nothing was typed here meanwhile (the edit count),
+    * and never as empty when the file is there but couldn't be read (too big, held).
+    */
+   private void follow() {
+      try {
+         if (L_() || looking) {
+            return;
+         }
+         File file = ask(project);
+         if (file == null || !file.equals(savedFor)) {
+            return;                                                    // no file yet, or a new one: look() saves there
+         }
+         looking = true;
+         int seen = changes;
+         String before = file.equals(stampFor) ? stamp : null;
+         ProjectPreview.files(() -> {
+            String read = null;
+            String sized = null;
+            boolean unchanged = false;
+            try {
+               File notes = Notes.fileFor(file);
+               long modified = notes.lastModified();                   // (0 for no file)
+               sized = notes.length() + ":" + modified;
+               if (sized.equals(before) && Notes.waiting(file) == null
+                     && Math.abs(System.currentTimeMillis() - modified) > 3000) {
+                  unchanged = true;
+               } else {
+                  read = Notes.read(file);
+                  if (read.isEmpty() && notes.length() > 0 && Notes.waiting(file) == null) {
+                     read = null;                                      // there, but not read: the note is kept
+                  }
+               }
+            } catch (Throwable t) {
+               ProjectPreview.once("looking at a note's file", t);
+            } finally {
+               String text = read;
+               String readAs = read == null ? null : sized;
+               boolean same = unchanged;
+               ProjectPreview.ui(() -> {
+                  looking = false;
+                  try {
+                     if (same || L_()) {
+                        return;
+                     }
+                     boolean settled = seen == changes && file.equals(savedFor);
+                     stampFor = file;
+                     stamp = settled ? readAs : null;                  // not compared now: read again next time
+                     if (text != null && settled && !sameText(text, this.text.UNj())) {
+                        Panel.note("a note changed in its file (another card, or by hand): shown");
+                        show(text);
+                     }
+                  } catch (Throwable t) {
+                     ProjectPreview.once("showing a note changed in its file", t);
+                  }
+               });
+            }
+         });
+      } catch (Throwable t) {
+         looking = false;
+         ProjectPreview.once("following a note's file", t);
+      }
+   }
+
+   /** The editor's whole text made the file's (not an edit: nothing is saved back). */
+   private void show(String note) {
+      following = true;
+      try {
+         int length = text.IwV();
+         if (length > 0) {
+            text.cfM(0, length);                                       // all of it out (ecL.cfM(at, length))
+         }
+         if (!note.isEmpty()) {
+            text.cfM(note, 0);                                         // the file's in (ecL.cfM(String, at))
+         }
+      } finally {
+         following = false;
+      }
+   }
+
+   private static boolean sameText(String a, String b) {
+      return a.replace("\r\n", "\n").replace('\r', '\n').stripTrailing()       // a blank note has no file: as ""
+            .equals(b.replace("\r\n", "\n").replace('\r', '\n').stripTrailing());
+   }
+
+   @Override
+   public boolean onScreen() {
+      return onScreen;
+   }
+
+   @Override
+   public void iA_() {                                                 // protected in Bitwig; public in the compile jar
+      onScreen = true;
+      try {
+         super.iA_();
+      } catch (Throwable t) {
+         ProjectPreview.once("the notes coming on the screen", t);
+      }
+   }
+
+   @Override
+   public void iB_() {
+      onScreen = false;
+      try {
+         super.iB_();
+      } catch (Throwable t) {
+         ProjectPreview.once("the notes going off the screen", t);
       }
    }
 

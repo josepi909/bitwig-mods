@@ -3,6 +3,8 @@ package io.github.josepi909.projectpreview;
 import bitwig.obf.VGL;                                                  // a value change: the list's new selection
 import bitwig.obf.aBg;                                                  // the Dashboard's projects page (Recent, My Projects, My Templates)
 import bitwig.obf.aBl;                                                  // the Dashboard
+import bitwig.obf.aZl;                                                  // the Project Panel (title, tabs, Remotes)
+import bitwig.obf.cLc;                                                  // a Project Panel page about the project (Info)
 import bitwig.obf.dSG;                                                  // a scroll bar
 import bitwig.obf.dWb;                                                  // a row or column of widgets
 import bitwig.obf.dXA;                                                  // a fixed gap in a row or column
@@ -17,6 +19,7 @@ import bml.api.At;
 import bml.api.Hook;
 import bml.api.This;
 import com.bitwig.base.geom.IBe;                                        // a direction: across or down
+import com.bitwig.flt.document.core.iface.pHd;                          // a project document
 import com.bitwig.base.io.z2y;                                          // a library path
 import com.bitwig.flt.document.core.master.g2L;                         // the project document Bitwig opens
 import com.bitwig.flt.library.metadata.master.iyP;                      // a project's library entry
@@ -538,5 +541,33 @@ public final class ProjectPreviewHooks {
          ProjectPreview.once("the hook on a new take's file", t);
          return own;
       }
+   }
+
+   /**
+    * 0.3.0-dev.1: the Project Panel's section for the open project's notes, tasks, stars, artwork and colour
+    * (ProjectSection). 0.3.0-dev.2 ("shoudl only be in the info tab"): under the Info tab's fields, as part of
+    * that page, so Bitwig shows it with the Info tab only (dev.1 put it above Project Remotes, under every tab).
+    * aZl.MRY builds the panel: its title, the tab strip, then each tab with the private aZl.cfM(String id, dve
+    * page): "settings", "info" (the second call, at 264, with the page cLb.cfM(pHd) made just before),
+    * "timeline_sections", "used_files", "used_plugins". Here the Info page goes in with the section under it.
+    * No method of that name and descriptor in aZl's supers; aZl has no subclasses. The id is checked too.
+    * Bitwig's own call stays outside any catch.
+    */
+   @Hook(target = aZl.class, method = "MRY(LaBW;LakT;)V", at = At.REPLACE_CALL, callOwner = aZl.class,
+         call = "cfM(Ljava/lang/String;Ldve;)V", occurrence = 2, id = "panel-info")
+   public static void panelInfo(aZl panel, String id, dve page) {
+      dve shown = page;
+      try {
+         if ("info".equals(id) && page instanceof cLc info) {
+            pHd document = info.gfw();                                  // the page's project
+            if (document != null) {
+               shown = ProjectSection.infoPage(page, document);
+            }
+         }
+      } catch (Throwable t) {
+         shown = page;
+         ProjectPreview.once("the Project Panel's notes and tasks", t);
+      }
+      panel.cfM(id, shown);                                            // Bitwig's own
    }
 }

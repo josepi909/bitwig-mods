@@ -7,7 +7,7 @@ delete and record.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. 0.2.1 is tested on macOS. It still needs testing on Windows and Linux (earlier
+**Mods → Add Mod…**. 0.2.2 is tested on macOS. It still needs testing on Windows and Linux (earlier
 versions ran on Windows): reports are very welcome.
 
 **Its companion:** [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme)
@@ -18,7 +18,13 @@ Preview. See
 
 ![Bitwig's Dashboard with the preview at the bottom: the project's artwork, name, tempo, key and rating; its notes and tasks; its recordings with the strip under them; and the arrangement band with its three tabs. Above it, Project Browser's list](images/dashboard.png)
 
-## What's new in 0.2.1
+## What's new in 0.2.2
+
+- **The open project in Bitwig's Project Panel.** Its notes, tasks, stars and artwork (and its colour,
+  with Project Browser) show on the panel's Info tab, under Bitwig's own fields, and you can change them
+  there. See [In Bitwig's Project Panel](#in-bitwigs-project-panel).
+
+## New in 0.2.1
 
 - **One recordings folder for all your projects.** In the gear's panel, under Record to: **Override
   default project recorder location**, with a folder for each project if you like. See
@@ -34,6 +40,7 @@ Preview. See
 - [On the Dashboard](#on-the-dashboard)
 - [How much of it shows](#how-much-of-it-shows)
 - [Recordings in other folders](#recordings-in-other-folders)
+- [In Bitwig's Project Panel](#in-bitwigs-project-panel)
 - [Working with Project Browser](#working-with-project-browser)
 - [Files it keeps beside your projects](#files-it-keeps-beside-your-projects)
 - [Needs](#needs)
@@ -228,6 +235,31 @@ projects) saves every project's new takes in one folder you pick, instead of eac
 
 The override is kept in the mod's own settings, not beside the projects, so it doesn't move with a
 project to another computer.
+
+## In Bitwig's Project Panel
+
+While you work on a track, its notes and tasks are one click away. Open Bitwig's Project Panel and its
+**Info** tab: under Bitwig's own fields (Title, Artist, Comments…) is a section, **Project Notes &
+Tasks**, for the project that's open.
+
+- **What it shows:** the project's artwork, stars, notes and tasks, and its colour from
+  [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme) (the colour
+  row stays empty without it). They're the same files as on the Dashboard, and you change them the same
+  way: type in the notes, tick and add tasks, click a star, pick a colour, drop or choose artwork.
+- **Always in step.** A change made on the Dashboard or in a text editor shows in the panel within a
+  second or two, and one made in the panel shows on the Dashboard the same way.
+- **Sized to fit.** The notes card is as tall as your notes and one empty line to type on; the tasks
+  card is as tall as its tasks. Each folds up with the arrow by its name, and stays folded until you
+  open it again.
+- **Bitwig's Comments come first.** Bitwig's own Comments box keeps room for all its lines and one more.
+  On a small screen, the notes and tasks get smaller first and scroll inside.
+- **Use All Space.** Right-click the artwork, stars or colour and tick **Use All Space**: Bitwig's
+  Comments box shrinks to one line and the notes take the rest of the tab. Untick it to go back. It's
+  remembered.
+- **Copy and paste.** Right-click anywhere in the section for **Copy** and **Paste** of the notes, tasks
+  and artwork, so a version you've just saved under a new name can take them over.
+
+The section is on the Info tab only. Bitwig's other tabs in the panel are as Bitwig made them.
 
 ## Working with Project Browser
 

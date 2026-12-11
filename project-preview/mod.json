@@ -3,9 +3,9 @@
   "mod": {
     "id": "project-preview",
     "name": "Dashboard: Project Preview",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "author": "josepi909",
-    "description": "Click a project on the Dashboard to see what's in it without opening it: its tempo and key, your rating, its arrangement and clip launcher at a glance, its artwork, your notes and a task list, and its master recordings, which you can play, rename, delete and record, into the project's folder or one folder for all your projects. Notes, tasks and ratings are plain text files beside the project. The .bwproject is never changed. Beta: tested on macOS, not yet on Windows or Linux.",
+    "description": "Click a project on the Dashboard to see what's in it without opening it: its tempo and key, your rating, its arrangement and clip launcher at a glance, its artwork, your notes and a task list, and its master recordings, which you can play, rename, delete and record, into the project's folder or one folder for all your projects. The open project's notes, tasks, stars and artwork also show in Bitwig's Project Panel, on its Info tab. Notes, tasks and ratings are plain text files beside the project. The .bwproject is never changed. Beta: tested on macOS, not yet on Windows or Linux.",
     "area": "Dashboard",
     "documentation": "readme",
     "tags": [
@@ -27,6 +27,11 @@
       "kind": "file",
       "path": "README.md",
       "media_type": "text/markdown"
+    },
+    "data": {
+      "kind": "directory",
+      "path": "data",
+      "persistence": "preserve"
     }
   }
 }
