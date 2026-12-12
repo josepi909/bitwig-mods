@@ -19,6 +19,8 @@ recordings and artwork you see in the Browser are the ones you set in Project Pr
 
 ## What's new in 0.3.0
 
+*0.3.1 has no changes here: its version stays in step with Project Preview's.*
+
 - **Bitwig's own look.** Bitwig's round tick boxes in the left column, and smooth rounded corners on its
   frame, the picked folder and the artwork placeholders.
 - **With Project Preview 0.3.0:** the preview under the list has black cards and a recordings list like
