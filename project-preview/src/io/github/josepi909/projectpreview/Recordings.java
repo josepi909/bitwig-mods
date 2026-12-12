@@ -35,6 +35,8 @@ final class Recordings {
       final String name;
       final String when;
       final double seconds;
+      final double rate;                     // frames a second (44100), NaN when not known (0.3.0-dev.8: the
+                                             // takes card's panel shows it, as the browser's "44.1k")
       final long size;                       // the file's size and time as listed: a take being recorded
       final long modified;                   // ... changes both
       final boolean favourite;               // starred: its file name is in the folder's favourites.txt
@@ -44,8 +46,9 @@ final class Recordings {
       final Sound sound;                     // a WAV or AIFF the mod reads itself: shown and played by the card's
                                              // own light strip (null: another kind, Bitwig's player has it)
 
-      Take(File file, String name, String when, double seconds, long size, long modified, boolean favourite,
-            boolean written, boolean own, Sound sound) {
+      Take(File file, String name, String when, double seconds, double rate, long size, long modified,
+            boolean favourite, boolean written, boolean own, Sound sound) {
+         this.rate = rate;
          this.own = own;
          this.sound = sound;
          this.file = file;
@@ -189,7 +192,8 @@ final class Recordings {
                                                                        // not yet (a dropped file: as it is)
             Sound sound = written && LENGTH_READ.contains(extension(f.getName())) ? Sound.of(f) : null;
             double seconds = !written ? Double.NaN : sound != null ? sound.seconds() : seconds(f);
-            takes.add(new Take(f, (String) k[2], (String) k[3], seconds, f.length(),
+            double rate = !written ? Double.NaN : sound != null ? sound.rate : rate(f);
+            takes.add(new Take(f, (String) k[2], (String) k[3], seconds, rate, f.length(),
                   f.lastModified(), own ? stars.contains(f.getName()) : Sources.starred(f), written, own, sound));
          }
       } catch (Throwable t) {
@@ -471,37 +475,53 @@ final class Recordings {
       if (!LENGTH_READ.contains(extension(file.getName()))) {
          return Double.NaN;                                            // MP3, FLAC, ...: Java can't read them
       }
+      return lengthAndRate(file)[0];
+   }
+
+   /** A WAV or AIFF file's sample rate (frames a second), from its header; NaN when it can't be told. */
+   private static double rate(File file) {
+      if (!LENGTH_READ.contains(extension(file.getName()))) {
+         return Double.NaN;
+      }
+      return lengthAndRate(file)[1];
+   }
+
+   /** {seconds, rate} from the file's header, kept by path, size and time (read again once it changes). */
+   private static double[] lengthAndRate(File file) {
       String path = file.getPath();
       long size = file.length();
       long modified = file.lastModified();
       double[] known = LENGTHS.get(path);
       if (known != null && known[0] == size && known[1] == modified) {
-         return known[2];
+         return new double[] {known[2], known[3]};
       }
-      double seconds = header(file);
+      double[] read = header(file);
       if (LENGTHS.size() > 5000) {
          LENGTHS.clear();                                              // a bound: never more than a few thousand
       }
-      LENGTHS.put(path, new double[] {size, modified, seconds});
-      return seconds;
+      LENGTHS.put(path, new double[] {size, modified, read[0], read[1]});
+      return read;
    }
 
-   /** The length of a WAV or AIFF file in seconds, from its header; NaN when it can't be told. */
-   private static double header(File file) {
+   /** {length in seconds, sample rate} of a WAV or AIFF file, from its header; NaN for what can't be told. */
+   private static double[] header(File file) {
+      double seconds = Double.NaN, rate = Double.NaN;
       try {
          AudioFileFormat format = AudioSystem.getAudioFileFormat(file);
          AudioFormat audio = format.getFormat();
+         if (audio.getSampleRate() > 0) {
+            rate = audio.getSampleRate();
+         }
          long frames = format.getFrameLength();
          if (frames > 0 && audio.getFrameRate() > 0) {
-            return frames / (double) audio.getFrameRate();
-         }
-         if (audio.getFrameSize() > 0 && audio.getFrameRate() > 0) {
-            return file.length() / (double) audio.getFrameSize() / audio.getFrameRate();
+            seconds = frames / (double) audio.getFrameRate();
+         } else if (audio.getFrameSize() > 0 && audio.getFrameRate() > 0) {
+            seconds = file.length() / (double) audio.getFrameSize() / audio.getFrameRate();
          }
       } catch (Throwable t) {
          ProjectPreview.once("reading a recording's length", t);
       }
-      return Double.NaN;
+      return new double[] {seconds, rate};
    }
 
    /** "1:49" for 109 seconds. */

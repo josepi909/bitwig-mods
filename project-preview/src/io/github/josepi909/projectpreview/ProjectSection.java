@@ -99,7 +99,8 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
    private static final long CARD_WIDTH = 260;     // the cards' width as asked (they fill the panel's width)
    private static final long STAR = 19;            // each star, as the Dashboard's
    private static final int LOOK_EVERY = 4;        // ticks (half a second each) between looks at the files
-   private static final long NOTES_SPARE = 16;     // logical px under the notes to type in: one line (dev.2-4: 48)
+   private static final long NOTES_SPARE = 13;     // logical px under the notes to type in: one line, at Bitwig's
+                                                   // line spacing (dev.7; 16 with dev.6's 3 px more; dev.2-4: 48)
    private static final long LEAST = 60;           // a card's least height
    private static final long MOST = 480;           // ... and its greatest: more scrolls inside it
    private static final long FIRST_NOTES = 110;    // the heights until the cards say what they need
@@ -109,6 +110,8 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
    private static final long COMMENTS_SPARE = 1;   // empty lines under Bitwig's comments (dev.4: 2; dev.5: "just
                                                    // leave one empty line visible")
    private static final String ALL_SPACE = "panel-section.all-space";
+   private static final String SPLIT = "panel-section.split";    // where the drag bar was left (dev.13): the notes'
+                                                   // share of the two cards' room, per mille; -1 the cards size themselves
 
    private final pHd document;
    private dve page;                                // Bitwig's Info page above it
@@ -125,6 +128,11 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
    private boolean notesFolded;
    private boolean allSpace;                        // Use All Space: Bitwig's Comments one line, the rest ours
    private boolean tasksFolded;
+   private int split = -1;                          // the drag bar's split (per mille of the room to the notes), -1: none
+   private boolean splitDirty;                      // ... changed: kept at the next tick
+   private long dragNotes;                          // at the drag's press (logical px): the notes' height
+   private long dragTotal;                          // ... and the two cards' together
+   private boolean dragMoved;                       // the mouse has moved since the press (a click alone changes nothing)
    private NotesEditor.Card notesCardShown;         // the cards shown (null: none, or not of these kinds)
    private TasksCard tasksCardShown;
    private volatile boolean onScreen;
@@ -154,6 +162,10 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
          notesFolded = settings != null && settings.getBoolean(NOTES_FOLDED, false);
          tasksFolded = settings != null && settings.getBoolean(TASKS_FOLDED, false);
          allSpace = settings != null && settings.getBoolean(ALL_SPACE, false);
+         split = settings == null ? -1 : settings.getInt(SPLIT, -1);
+         if (split > 1000) {
+            split = -1;
+         }
       } catch (Throwable t) {
          ProjectPreview.once("the panel section's folds", t);
       }
@@ -169,7 +181,8 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
       } catch (Throwable t) {
          ProjectPreview.once("the panel section's title colour", t);
       }
-      HL(dnF.cfM(head, 4, 4, 10, 4));
+      HL(dnF.cfM(head, 4, 4, 6, 4));                                  // dev.11: 6 (was 10), so the room over the title
+                                                                       // matches the room under the artwork (9 px each)
       HL(body);
       Recorder.follow(this, ProjectSection::tick);                     // twice a second while on the screen
    }
@@ -202,6 +215,9 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
             build();
          }
          refit();                                                      // the tab's height may have changed
+         if (splitDirty) {
+            keepSplit();
+         }
          if (++ticks == logAt) {
             logAt = -1;
             logSizes();
@@ -422,9 +438,11 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
       top.HL(artSpot);
       top.HL(side);
       top.JJY();
-      dWb column = dWb.UNj(6);
-      column.HL(new TopRow(top, menu));                                // right-click: Use All Space, Copy / Paste
+      dWb column = dWb.UNj(0);                                         // dev.13: the gaps their own (the drag bar is one)
+      column.HL(dnF.cfM(new TopRow(top, menu), 0, 0, 0, 9));          // right-click: Copy / Paste; 9 px to the notes,
+                                                                       // as over the title (dev.11)
       column.HL(notesBox);
+      column.HL(new DragBar(new Between()));                           // the gap between the cards: drag it (dev.13)
       column.HL(tasksBox);
       dve content = dnF.cfM(column, 4, 4, 2, 6);
       Panel.disposedWhenReplaced(content);                            // the cards in it with it, when made again
@@ -467,6 +485,13 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
                notes = Math.max(notes, limit - tasks);                 // the notes take it (more lines to type in)
             } else if (!tasksShut) {
                tasks = Math.max(tasks, limit - notes);
+            }
+         }
+         if (split >= 0 && !notesShut && !tasksShut) {                 // dev.13: where the drag bar was left
+            long total = Math.min(notes + tasks, limit);
+            if (total >= 2 * LEAST) {
+               notes = Math.max(LEAST, Math.min(total - LEAST, Math.round(total * split / 1000.0)));
+               tasks = total - notes;
             }
          }
          if (notes + tasks > limit && !(notesShut && tasksShut)) {
@@ -816,10 +841,137 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
    }
 
    /**
-    * The artwork row (artwork, stars, colours) with its right-click menu: Use All Space (ticked while on), then
-    * Copy and Paste Notes, Tasks and Artwork (Panel.MenuArea's). Bitwig asks the widgets under the mouse for a
+    * The artwork row (artwork, stars, colours) with its right-click menu: Copy and Paste Notes, Tasks and Artwork
+    * (Panel.MenuArea's), then the section's Use All Space (dev.12; first here until dev.11). Bitwig asks the widgets under the mouse for a
     * menu (ja_), the nearest first, and each adds its items (cfM(dKW, eoV)), as on Panel.Share.
     */
+   /**
+    * What the drag bar between the cards moves (0.3.0-dev.13: "can we make the gap between notes and tasks
+    * dragable"; one split for every project, as he picked). The room the two cards have together stays; the
+    * drag hands it from one to the other, each keeping LEAST. The split is kept as the notes' share of that
+    * room, so it holds when the tab or Bitwig's comments change its size. A double-click: none (the cards size
+    * themselves, as before). Nothing while either card is folded.
+    */
+   private final class Between implements DragBar.Split {
+      @Override
+      public boolean active() {
+         try {
+            return notesShare != null && tasksShare != null && notesCardShown != null && tasksCardShown != null
+                  && !notesFolded && !tasksFolded;
+         } catch (Throwable t) {
+            ProjectPreview.once("the drag bar: active", t);
+            return false;
+         }
+      }
+
+      @Override
+      public void start() {
+         try {
+            long unit = eLY(1000L);
+            if (unit <= 0 || notesShare == null || tasksShare == null) {
+               dragTotal = 0;
+               return;
+            }
+            dragNotes = notesShare.yiX() * 1000 / unit;
+            dragTotal = dragNotes + tasksShare.yiX() * 1000 / unit;
+            dragMoved = false;
+         } catch (Throwable t) {
+            ProjectPreview.once("the drag bar: start", t);
+         }
+      }
+
+      @Override
+      public void move(double down) {
+         try {
+            if (dragTotal < 2 * LEAST || (!dragMoved && Math.abs(down) < 1)) {
+               return;
+            }
+            dragMoved = true;
+            long notes = Math.max(LEAST, Math.min(dragTotal - LEAST, dragNotes + Math.round(down)));
+            split = (int) Math.round(notes * 1000.0 / dragTotal);
+            splitDirty = true;
+            limitUsed = -1;
+            refit();
+         } catch (Throwable t) {
+            ProjectPreview.once("the drag bar: move", t);
+         }
+      }
+
+      @Override
+      public void automatic() {
+         try {
+            if (split < 0) {
+               return;
+            }
+            split = -1;
+            splitDirty = true;
+            limitUsed = -1;
+            refit();
+         } catch (Throwable t) {
+            ProjectPreview.once("the drag bar: automatic", t);
+         }
+      }
+   }
+
+   /** The drag bar's split kept, for every project (Bitwig's settings for the mod). */
+   private void keepSplit() {
+      splitDirty = false;
+      try {
+         var settings = Fold.store();
+         if (settings != null) {
+            settings.putInt(SPLIT, split);
+         }
+         ProjectPreview.log(split < 0 ? "Project Panel: Notes and Tasks size themselves again"
+               : "Project Panel: Notes and Tasks split at " + (split / 10) + " % of their room", null);
+      } catch (Throwable t) {
+         ProjectPreview.once("keeping the drag bar's split", t);
+      }
+   }
+
+   /**
+    * Use All Space (ticked while on) on a right-click anywhere in the section, after the items of what is under
+    * the mouse (0.3.0-dev.12: "the right click area for use all space is very small"; only the artwork row had it
+    * until dev.11): the title, the artwork row, the gaps, the cards.
+    */
+   @Override
+   public boolean ja_() {                                              // protected in Bitwig; public in the compile jar
+      try {
+         return true;
+      } catch (Throwable t) {
+         return false;
+      }
+   }
+
+   @Override
+   public void cfM(dKW items, eoV event) {                             // protected in Bitwig; public in the compile jar
+      try {
+         items.cfM("Use All Space", () -> ProjectPreview.ui(this::allSpace), new bDS(allSpace));
+         items.cfM("Black Backgrounds", () -> ProjectPreview.ui(this::blackOrGrey), new bDS(Look.black()));   // dev.14
+      } catch (Throwable t) {
+         ProjectPreview.once("the panel section's menu items", t);
+      }
+   }
+
+   /** The cards black or grey (the gear's "Black backgrounds", here in the section's right-click menu: dev.14). */
+   private void blackOrGrey() {
+      try {
+         boolean black = Look.black();
+         Look.black(!black);
+         ProjectPreview.log(black ? "the cards grey" : "the cards black", null);
+         jbi();                                                        // the section and its cards drawn again
+         Object notes = notesCardShown;
+         if (notes instanceof dve card) {
+            card.jbi();
+         }
+         Object tasks = tasksCardShown;
+         if (tasks instanceof dve card) {
+            card.jbi();
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the panel section's Black Backgrounds", t);
+      }
+   }
+
    private final class TopRow extends dWb {
       private final java.util.function.Supplier<Carry.Pair> menu;
 
@@ -843,12 +995,7 @@ final class ProjectSection extends dWb implements Recorder.OnScreen {
       @Override
       public void cfM(dKW items, eoV event) {                          // protected in Bitwig; public in the compile jar
          try {
-            items.cfM("Use All Space", () -> ProjectPreview.ui(ProjectSection.this::allSpace), new bDS(allSpace));
-         } catch (Throwable t) {
-            ProjectPreview.once("the panel section's Use All Space item", t);
-         }
-         try {
-            Panel.MenuArea.add(menu, items);
+            Panel.MenuArea.add(menu, items);                           // Use All Space follows: the section's own
          } catch (Throwable t) {
             ProjectPreview.once("the panel section's menu items", t);
          }

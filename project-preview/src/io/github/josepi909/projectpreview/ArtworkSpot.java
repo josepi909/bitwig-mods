@@ -168,7 +168,7 @@ final class ArtworkSpot extends dWb {
       }
       iok fill = Panel.colour(this, Panel.FILL);
       if (fill != null) {
-         xWe.cfM(g, u, 0, 0, w, h, fill, fill, (int) radius);
+         Look.round(g, 0, 0, w, h, (int) radius, fill);
       }
    }
 
@@ -316,7 +316,7 @@ final class ArtworkSpot extends dWb {
       double x = w - (INSET + BUTTON * buttons + 2) * u, y = (INSET - 2) * u;
       iok patch = Panel.colour(this, "Grey 1");
       if (patch != null) {
-         xWe.cfM(g, u, x, y, bw, bh, patch, patch, (int) Math.round(4 * u));
+         Look.round(g, x, y, bw, bh, (int) Math.round(4 * u), patch);
       }
    }
 

@@ -803,3 +803,118 @@ Open a saved project and show the Project Panel (the one with Settings, Info, Se
 5. Use All Space on, notes folded: the tasks card takes the rest. Both folded: Bitwig's box gets it back.
 6. Use All Space is kept: switch project, restart Bitwig: still on.
 7. Bitwig's log: the "Project Panel, Info tab" line ends "; Use All Space on" while it is; no exception lines.
+
+## BITWIG'S OWN TICK BOXES (0.3.0-dev.6)
+
+Asked: "we need to change our tickbox design to match bitwig" (the round ones in Bitwig's Settings).
+
+1. Tasks card, on the Dashboard and in the Project Panel's Info tab: each task's tick box is Bitwig's own, as in
+   Settings: a grey circle when not done, the accent (orange) circle with a tick when done.
+2. Click a task's box: it ticks, the task is struck through and moves as before. Click again: unticked.
+3. The rows line up as before: the box in the middle of its row, the pin of a pinned task in the same place.
+4. The settings panel (the gear): every tick box is Bitwig's round one ("Title only", "Hide from Recent
+   Projects", "Hide recording dates", the recordings folders, the recorder location ones). A click on each does
+   what it did.
+5. A theme from Patchbay, if you use one: the boxes take its tick box colours, as Bitwig's Settings do.
+6. Bitwig's log: no "a tick box's click" or "a tick box's size" lines, no exception lines.
+
+## TICK BOX WORDS AT BITWIG'S GAP (0.3.0-dev.7)
+
+Asked: "our text alignment is not correct apply to other boxes also" (dev.6: words 13 px after the circle).
+
+1. Settings panel (gear): each tick box's words start about 6 px after the circle, as in Bitwig's Settings
+   (dev.6: about 13). "(this applies to all projects)" starts exactly under "Override default…".
+2. "A folder for each project" (indented under the override) lines up with the words above it.
+3. Tasks card: a task's text starts at the same place on every row: ticked, unticked, pinned, and the
+   "+" row's field. The circles sit under the pin and the + (same middle).
+4. The magnifier after "This project" in "Recordings from": 6 px after the words, as before.
+5. (also dev.7, "Yes, match both") Notes card, on the Dashboard and in the Project Panel: the text is white and
+   its lines as close together as in Bitwig's Comments box (dev.6: grey, 3 px more between lines). In the
+   Project Panel, side by side with Bitwig's comments: the same font, size, colour and spacing.
+6. One empty line under the notes to type into, of the same height as a line of text.
+
+## RECORDINGS AS BITWIG'S BROWSER LISTS FILES (0.3.0-dev.8)
+
+1. Dashboard, a project with several takes: each take is one line: Bitwig's orange audio-file icon, the
+   name, and the star at the right, on a dark list background like the browser's.
+2. Point at a take: a play button appears left of its star. Move away: it goes. While a take plays its
+   button shows stop, mouse or not. Clicking it plays or stops the take, as before.
+3. Click a take's name: its row turns blue and it goes into the strip under the list. With the strip's
+   speaker on, it plays too; with the speaker off, it only goes into the strip.
+4. The panel over the strip shows the picked take: the icon and its name, then Length, Recorded (date and
+   time), Rate ("44.1k") and BPM (the project's tempo). "Hide recording dates" in the gear leaves Recorded
+   out. A take from another folder shows no BPM.
+5. When the card opens, the newest take is in the strip and its row is blue, its panel filled.
+6. About 4 takes in sight; more scroll. Right-click a take: Rename… and Delete, as before.
+7. Compact view (cards folded): one-line takes, about 6 in sight, no panel and no strip; clicking a take
+   plays it, clicking again stops it.
+8. Recording a new take with REC: it comes at the top; the newest is in the strip once finished.
+
+## BLACK LIST, BLUE PICK, DATE IN FULL (0.3.0-dev.9)
+
+1. The takes sit on black, the same black as the player strip under them (dev.8: light grey).
+2. The picked take's row is dark blue, as in Bitwig's browser (dev.8: grey). The stars show clearly.
+3. The panel's facts start under the icon: Length, Recorded with the full date and time ("6 Jun 2026
+   18:43"), Rate and BPM, all in the card, none cut off.
+
+## BLACK OR GREY CARDS, ROUNDED GREY BORDERS (0.3.0-dev.10)
+
+1. Dashboard: the Notes, Tasks and Master Recordings cards are all black, each inside a thin rounded grey
+   border, like Bitwig's browser pane.
+2. Gear's panel: a new tick box "Black backgrounds", ticked. Untick it: all three cards turn the old grey
+   at once (still with the grey border); the takes' list is grey too, the picked take still blue. Tick it
+   again: all black.
+3. Quit and restart Bitwig: the choice is kept.
+4. Project Panel (Info tab): the Notes and Tasks cards follow the same choice (black next to Bitwig's own
+   near-black Comments box). If they only change after you click in the panel, tell me.
+5. Text, stars, tick boxes and fold arrows are all readable on black.
+
+## REAL ROUNDED CORNERS, FULL ICON, EVEN GAPS (0.3.0-dev.11)
+
+1. Dashboard: the Notes, Tasks and Master Recordings cards have clearly rounded corners (as round as the
+   artwork's), with the thin grey border following the curve all the way round.
+2. The other boxes are smoothly rounded too: the arrangement preview, the player strips, the artwork when it
+   has no picture, the record dot is a true circle.
+3. The panel under the takes list: the orange file icon beside the name shows whole, not cut off.
+4. Project Panel (Info tab): the room over "Project Notes & Tasks" and the room under the artwork look the
+   same (9 px each).
+5. "Black backgrounds" off: the grey cards keep the same rounded corners.
+
+## USE ALL SPACE ANYWHERE IN THE SECTION (0.3.0-dev.12)
+
+1. Project Panel (Info tab): right-click the "Project Notes & Tasks" title, the gaps between the parts, the
+   artwork row, inside the Notes card and inside the Tasks card: each menu ends with "Use All Space" (ticked
+   while on), after that spot's own items (bullets, Copy / Paste, task items).
+2. Clicking it switches Use All Space as before, from any of these spots.
+3. The Dashboard's cards don't offer it.
+
+## DRAG BAR BETWEEN NOTES AND TASKS (0.3.0-dev.13, includes dev.12)
+
+1. Project Panel (Info tab), both cards open: between Notes and Tasks a grip of three short grey lines; it
+   gets lighter with the mouse over it.
+2. Drag it up: Notes get shorter, Tasks taller, by as much; down: the other way. The section keeps its height,
+   Bitwig's fields above don't move. Neither card goes below about 3 lines.
+3. A single click on it changes nothing.
+4. Switch to another project, quit and restart Bitwig: the split stays where you left it (one split for all
+   projects). Typing more Bitwig comments or making the window shorter keeps the same proportion.
+5. Double-click the bar: the cards size themselves again, as before.
+6. Fold Notes or Tasks: no grip, dragging does nothing. Unfold: the grip is back.
+7. Use All Space on: the bar splits all the room between the cards.
+8. Dashboard: no drag bar.
+9. (dev.12) Use All Space on a right-click anywhere in the section.
+
+## 0.3.0-dev.14: drag bar that shows, take rows, value line, Black Backgrounds in the panel's menu
+
+Found in the user's pictures for the README (2026-12-12) and his word "long file names are still an issue.. mouseover not doing anything".
+
+1. Project Panel, Info tab, Notes and Tasks both open: there is a 9 px gap between the two cards with three short
+   grey lines in its middle. (dev.13: no gap at all, the cards touched, nothing to drag.)
+2. Point at the lines: they brighten. Drag up and down: the room moves between the cards. Double-click: automatic again.
+   Bitwig's log then has "Notes and Tasks split at N %".
+3. Master Recordings: every take's star is at the row's right edge, in one column. Point at a take: the play
+   button shows just left of its star.
+4. A take with a very long name: the name is cut with "…", and its play button and star are still at the right.
+   If not, send a picture of that row.
+5. The panel under the list: the values (7:17, the date, 44.1k, 127) show whole, not cut at the bottom.
+6. Right-click in the Project Panel section: "Black Backgrounds" under "Use All Space", ticked while black.
+   Choosing it turns the cards grey / black at once; the gear's tick box follows.

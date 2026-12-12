@@ -44,7 +44,6 @@ import java.util.function.Supplier;
  */
 final class NotesEditor extends ecR implements Recorder.OnScreen {
    private static final long LOOK_EVERY_NS = 1_000_000_000L;
-   private static final int LINE_GAP = 3;    // px more between the notes' lines than Bitwig's texts have
 
    private final ecg text;
    private final Supplier<File> project;     // the .bwproject, or null while there is none
@@ -57,7 +56,6 @@ final class NotesEditor extends ecR implements Recorder.OnScreen {
    private String shownSelection;            // the selection as last drawn (a right-click may clear it first)
    private int shownFrom = -1;               // ... where it was in the text (-1: none)
    private int shownTo = -1;
-   private ehY spaced;                       // the notes' text style: Bitwig's, LINE_GAP more between lines
    private Carry.Pair pair;                  // the tasks card beside it, for Copy and Paste Notes, Tasks and Artwork
    private volatile boolean onScreen;        // shown: its file is followed (see follow)
    private int changes;                      // edits made in it (typing, a paste, a bullet): see follow
@@ -194,11 +192,7 @@ final class NotesEditor extends ecR implements Recorder.OnScreen {
       @Override
       public void cfM(SYo g) {
          try {
-            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
-            iok fill = Panel.colour(this, Panel.FILL);
-            if (fill != null) {
-               xWe.cfM(g, u, 0, 0, Sxo(), yiX(), fill, fill, (int) Math.round(6 * u));
-            }
+            Look.card(this, g);                                           // black or grey, in its rounded grey border
          } catch (Throwable t) {
             ProjectPreview.once("notes card paint", t);
          }
@@ -279,9 +273,11 @@ final class NotesEditor extends ecR implements Recorder.OnScreen {
    }
 
    /**
-    * No background on the editor's frame, so the card's grey shows through; the text in the tasks' colour
-    * (the file-info pane's value colour, as Panel.text), set on the editor's text view, which takes it over
-    * its style's (ecl.cfM(eeY), read by its Zyp()).
+    * No background on the editor's frame, so the card's grey shows through. The text is Bitwig's own text
+    * style, as its Comments box (cLb makes that one with ecR.cfM(ecL) and sets no colour or spacing): its
+    * colour (white) and its line spacing. 0.3.0-dev.7, asked for: "do we match bitwigs native note areas in font
+    * size ?" ... "Yes, match both": up to dev.6 the tasks' grey (Panel.valueColour, set on the text view) and
+    * 3 px more between lines (a copy of the style with more spacing, ehZ.iHb).
     */
    private void plain() {
       try {
@@ -291,47 +287,6 @@ final class NotesEditor extends ecR implements Recorder.OnScreen {
          }
       } catch (Throwable t) {
          ProjectPreview.once("the notes editor's background", t);
-      }
-      try {
-         ecl view = QOl();
-         if (view != null) {
-            view.cfM(Panel.valueColour());
-         }
-      } catch (Throwable t) {
-         ProjectPreview.once("the notes' text colour", t);
-      }
-      spaceLines();
-   }
-
-   /**
-    * More room between the notes' lines. The text view's style is Bitwig's text style, shared by its texts,
-    * so it is never changed itself: it is copied (ehZ.lYc, through Bitwig's copier), the copy's line
-    * spacing (ehZ.iHb: px added to the font's height for each line) made LINE_GAP more, and the copy given
-    * to the view (edg.MRY). The view works out its line height as it comes into a window (ecl.cfM(dnf):
-    * the font's height plus that spacing), so this is done as the editor is made, before that, and again
-    * each time Bitwig gives the editor a style (a new one is copied in turn; the view's own is let be).
-    */
-   private void spaceLines() {
-      try {
-         ecl view = QOl();
-         if (view == null) {
-            return;
-         }
-         ehY now;
-         try {
-            now = view.Ktv();                                          // its style: one set, or the theme's
-         } catch (Throwable notYet) {
-            now = Panel.theme().ghS().IwV();                           // the theme's (ecl.Ktv's own default)
-         }
-         if (now == null || now == spaced) {
-            return;
-         }
-         ehY copy = now.lYc();
-         copy.cfM(now.iHb() + LINE_GAP);
-         view.MRY(copy);
-         spaced = copy;
-      } catch (Throwable t) {
-         ProjectPreview.once("the notes' line spacing", t);
       }
    }
 

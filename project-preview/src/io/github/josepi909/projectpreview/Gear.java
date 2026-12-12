@@ -88,8 +88,8 @@ final class Gear extends dWb {
             // aren't fill and edge): a black rounded square, and an orange one 1 px inside it.
             iok edge = new iok(0xFF000000);
             int round = (int) Math.round(3 * u);
-            xWe.cfM(g, u, 0, 0, Sxo(), yiX(), edge, edge, round);
-            xWe.cfM(g, u, u, u, Sxo() - 2 * u, yiX() - 2 * u, orange, orange, Math.max(0, round - 1));
+            Look.round(g, 0, 0, Sxo(), yiX(), round, edge);
+            Look.round(g, u, u, Sxo() - 2 * u, yiX() - 2 * u, Math.max(0, round - 1), orange);
          }
       } catch (Throwable t) {
          ProjectPreview.once("the gear's square", t);
@@ -280,6 +280,12 @@ final class Gear extends dWb {
          all.HL(tick("Hide recording dates", dates, does("the takes' dates", () -> {
             TakesCard.datesHidden(!dates);
             ProjectPreview.log(dates ? "the takes' dates shown" : "the takes' dates hidden", null);
+         })));
+         boolean black = Look.black();                                 // 0.3.0-dev.10: the three cards black or grey
+         all.HL(tick("Black backgrounds", black, does("the cards' background", () -> {
+            Look.black(!black);
+            ProjectPreview.log(black ? "the cards grey" : "the cards black", null);
+            panel.cardsAgain();                                        // the cards drawn again, in the new colour
          })));
          all.Hnt(6);
          all.HL(heading("Recordings from"));
@@ -510,13 +516,10 @@ final class Gear extends dWb {
 
    /** A tick box, its words at their own width, and a widget straight after them. */
    private static dve tick(String words, boolean on, Runnable click, dve after) {
-      dAa button = dAa.mtS();
-      button.TMF("checkbox_off.svg");                                  // Bitwig's: draws nothing (the box is ours)
-      button.Hnt(click);
-      button.tp2(Panel.ICON_HOVER);
-      dWb row = dWb.IwV(6);
-      row.HL(new TasksCard.TickBox(button, on, 16, ROW));
+      dWb row = dWb.IwV(0);                                            // dev.7: the words at Bitwig's gap after the box
+      row.HL(new TasksCard.TickBox(on, click, 0, ROW));                // Bitwig's own tick box (0.3.0-dev.6)
       row.HL(new Panel.Middle(Panel.small(words), ROW));
+      row.Hnt(6L);
       row.HL(after);
       row.JJY();
       return row;
@@ -524,12 +527,8 @@ final class Gear extends dWb {
 
    /** A tick box and its words: the box takes the click. */
    private static dve tick(String words, boolean on, Runnable click) {
-      dAa button = dAa.mtS();
-      button.TMF("checkbox_off.svg");                                  // Bitwig's: draws nothing (the box is ours)
-      button.Hnt(click);
-      button.tp2(Panel.ICON_HOVER);
-      dWb row = dWb.IwV(6);
-      row.HL(new TasksCard.TickBox(button, on, 16, ROW));
+      dWb row = dWb.IwV(0);                                            // dev.7: the words at Bitwig's gap after the box
+      row.HL(new TasksCard.TickBox(on, click, 0, ROW));                // Bitwig's own tick box (0.3.0-dev.6)
       row.cfM(new Panel.Middle(Panel.small(words), ROW), 1.0f);
       return row;
    }
@@ -609,7 +608,7 @@ final class Gear extends dWb {
    /** What "Record to" shows with no folder picked: Bitwig's own place. */
    private static final String BITWIGS = "This project (Bitwig's own folder)";
 
-   private static final long INDENT = 22;        // a tick box and its gap: a line under its words starts here
+   private static final long INDENT = TasksCard.TICK_TEXT;   // a tick box and its gap: a line under its words starts here (dev.7: 23, was 22)
 
    /** A widget moved right to start under a tick box's words. */
    private static dve indented(dve inner) {

@@ -1190,6 +1190,17 @@ final class Panel {
     * A card needs another height, or has another number of takes: fitted, the cards follow; in the compact
     * view too (as tall as the fullest card, up to the strip's height).
     */
+   /** The three cards drawn again (0.3.0-dev.10: their background switched, see Look). */
+   void cardsAgain() {
+      for (dve spot : new dve[] {facts, tasksSpot, side}) {
+         try {
+            spot.jbi();
+         } catch (Throwable t) {
+            ProjectPreview.once("the cards drawn again", t);
+         }
+      }
+   }
+
    private void fit() {
       if (Fold.CARDS.folded() && Fold.CARDS.mode() != Fold.Mode.HIDE && Fold.CARDS.mode() != Fold.Mode.TITLE) {
          refold();
@@ -1560,7 +1571,7 @@ final class Panel {
                text = jl_().BAa().MYI().cfM(this);
             }
             if (plate != null) {
-               xWe.cfM(g, u, 0, 0, w, h, plate, plate, (int) Math.round(3 * u));
+               Look.round(g, 0, 0, w, h, (int) Math.round(3 * u), plate);
             }
             Hpk t = font("Menu"), r = t, s = font(null);                // the tempo and the root alike
             if (t == null || r == null || s == null || text == null) {
@@ -1608,9 +1619,8 @@ final class Panel {
             iok page = colour(this, "Grey 2");
             if (line != null && page != null) {
                int radius = (int) Math.round(8 * u);
-               xWe.cfM(g, u, 0, 0, Sxo(), yiX(), line, line, radius);  // the border's colour, all over
-               xWe.cfM(g, u, u, u, Sxo() - 2 * u, yiX() - 2 * u, page, page,
-                     Math.max(0, radius - (int) Math.round(u)));        // ... and the page's, 1 px inside it
+               Look.round(g, 0, 0, Sxo(), yiX(), radius, line);  // the border's colour, all over
+               Look.round(g, u, u, Sxo() - 2 * u, yiX() - 2 * u, Math.max(0, radius - (int) Math.round(u)), page);        // ... and the page's, 1 px inside it
             }
          } catch (Throwable t) {
             ProjectPreview.once("the preview's frame", t);
@@ -2330,7 +2340,7 @@ final class Panel {
          boolean lanes = info != null && !info.lanes.isEmpty() && info.arrangementEnd > info.arrangementStart;
          double names = lanes && !info.cues.isEmpty() ? NAMES * u : 0;
          double top = names, bottom = h - RULER * u;                   // the canvas
-         xWe.cfM(g, u, 0, top, w, bottom - top, canvas, canvas, (int) Math.round(3 * u));
+         Look.round(g, 0, top, w, bottom - top, (int) Math.round(3 * u), canvas);
          if (!lanes) {
             if (font != null && !note.isEmpty()) {
                double tw = font.cfM(note).IwV();
@@ -2425,7 +2435,7 @@ final class Panel {
          double names = columns > 0 && named ? NAMES * u : 0;
          double top = names, bottom = h - RULER * u;                   // the canvas
          if (columns == 0) {
-            xWe.cfM(g, u, 0, top, w, bottom - top, canvas, canvas, (int) Math.round(3 * u));
+            Look.round(g, 0, top, w, bottom - top, (int) Math.round(3 * u), canvas);
             if (font != null && !note.isEmpty()) {
                double tw = font.cfM(note).IwV();
                g.cfM((w - tw) / 2, top + (bottom - top) / 2 + ascent / 2, note, text);
@@ -2435,7 +2445,7 @@ final class Panel {
 
          double cell = Math.min(w / columns, 72 * u);                  // a few scenes don't stretch across the page
          double width = Math.min(w, cell * columns);
-         xWe.cfM(g, u, 0, top, width, bottom - top, canvas, canvas, (int) Math.round(3 * u));
+         Look.round(g, 0, top, width, bottom - top, (int) Math.round(3 * u), canvas);
          long step = 1;
          while (step * cell < 20 * u && step < 1 << 16) {
             step *= 2;                                                 // scene numbers at least 20 px apart
@@ -2503,7 +2513,7 @@ final class Panel {
          int rows = used.length;
          int columns = info == null ? 0 : info.launcher.size();
          if (rows == 0 || columns == 0) {
-            xWe.cfM(g, u, 0, 0, w, h, canvas, canvas, (int) Math.round(3 * u));
+            Look.round(g, 0, 0, w, h, (int) Math.round(3 * u), canvas);
             if (font != null && !note.isEmpty()) {
                double tw = font.cfM(note).IwV();
                g.cfM((w - tw) / 2, h / 2 + ascent / 2, note, text);
@@ -2531,7 +2541,7 @@ final class Panel {
          double line = Math.max(u, Math.min(20 * u, Math.floor((h - 8 * u) / rows / u) * u));   // a row, its gap in it
          double gap = line >= 3 * u ? u : 0;
          double height = Math.min(h, line * rows + 8 * u);
-         xWe.cfM(g, u, labels, 0, cell * columns, height, canvas, canvas, (int) Math.round(3 * u));
+         Look.round(g, labels, 0, cell * columns, height, (int) Math.round(3 * u), canvas);
          for (int c = 1; c < columns && cell >= 4 * u; c++) {
             xWe.cfM(g, u, labels + c * cell, 0, u, height, grid, grid, 0);   // a faint line between tracks
          }

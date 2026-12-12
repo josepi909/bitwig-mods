@@ -1,5 +1,7 @@
 package io.github.josepi909.projectpreview;
 
+import bitwig.obf.bDS;                                                  // an on/off value (a tick box's)
+import bitwig.obf.dzv;                                                  // Bitwig's tick box
 import bitwig.obf.dAa;                                                  // a button: text and/or icon, and a click action
 import bitwig.obf.dKW;                                                  // a right-click menu, as it is made
 import bitwig.obf.dJJ;                                                  // the mouse entering a widget
@@ -717,12 +719,8 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
                row.HL(new PinBox(pin));
                row.Hnt(4L);
             } else {
-               dAa tick = dAa.mtS();
-               tick.TMF("checkbox_off.svg");                           // Bitwig's: draws nothing (the box is ours)
-               tick.Hnt(() -> toggle(task));
-               tick.tp2(HOVER);                                        // an icon button: no button background
-               row.HL(new TickBox(tick, task.done()));
-               row.Hnt(4L);
+               row.HL(new TickBox(task.done(), () -> toggle(task)));   // Bitwig's own tick box and its gap (dev.7: the
+                                                                       // task's text at 24 px, as a pinned one's)
             }
             boolean struck = task.done() && !task.pinned();
             if (task == editing && editor != null) {                   // being changed: its text, editable, in a spot
@@ -880,67 +878,100 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    }
 
    /**
-    * A tickbox: a small rounded square (the theme's Grey 6 edge round Grey 1), filled with the accent colour
-    * when the task is done, drawn over a button that takes the click (drawn after it, so a background the
-    * button draws can't hide it). Bitwig's own checkbox icons draw only the tick: Bitwig's checkboxes draw
-    * their box themselves.
+    * A tick box: Bitwig's own (dzv, the one in Bitwig's Settings: round, drawn from the theme, the accent with a
+    * tick when on), its click running the work after the press (Ticked). 0.3.0-dev.6, asked for: "we need to change our
+    * tickbox design to match bitwig"; up to dev.5 a small square painted over an invisible button. Also the
+    * settings panel's (Gear.tick).
+    *
+    * dev.7 ("our text alignment is not correct apply to other boxes also"): Bitwig's widget is its box (17 px)
+    * and its own gap to a label (6 px: eeT, dzv.cfM(ToLongFunction)), drawn at its left. So this box is that
+    * width (after `pad`), and the words go straight after it with no gap of their own: they start where
+    * Bitwig's Settings put a label, at pad + TICK_TEXT. dev.6 centred it in a wider box and added the row's
+    * gap: the words were 13 px from the circle, not 6, and 4 px right of a pinned task's.
     */
    static final class TickBox extends dWb {
-      private static final long SIZE = 12;
-      private final boolean done;
-      private final long wide;                   // its own box (the square is in its middle)
+      private final long pad;                    // room at its left
       private final long tall;
+      private final dve check;
 
-      TickBox(dve button, boolean done) {
-         this(button, done, ICON_WIDTH, ROW_HEIGHT);
+      /** A task's: the circle 1 px in, under the pins' and the +'s middle; the text at 24 px, as theirs. */
+      TickBox(boolean done, Runnable click) {
+         this(done, click, ICON_WIDTH + 4 - TICK_TEXT, ROW_HEIGHT);
       }
 
-      /** A tickbox in a box of another size (the settings panel's: Gear.tick). */
-      TickBox(dve button, boolean done, long wide, long tall) {
+      TickBox(boolean done, Runnable click, long pad, long tall) {
          super();
-         this.done = done;
-         this.wide = wide;
+         this.pad = Math.max(0, pad);
          this.tall = tall;
-         FzB(IBe.MRY);                                                 // a column
+         check = dzv.cfM(new Ticked(done, click));
+         FzB(IBe.cfM);                                                 // a row: room, the box (with its gap), room
          H_();
-         HL(button);
+         if (this.pad > 0) {
+            Hnt(this.pad);
+         }
+         HL(new Panel.Middle(check, Math.max(tall, NATIVE)));          // centred up and down
+         JJY();
+      }
+
+      /** Its box: pad and Bitwig's box with its gap (wider if a theme makes Bitwig's so), the row's height. */
+      private tfK sized() {
+         long w = eLY(pad + TICK_TEXT), h = eLY(Math.max(tall, NATIVE));
+         try {
+            tfK own = check.iH_();
+            w = Math.max(w, eLY(pad) + own.FzB());
+            h = Math.max(h, own.IwV());
+         } catch (Throwable t) {
+            ProjectPreview.once("a tick box's size", t);
+         }
+         return new tfK(w, h);
       }
 
       @Override
       public tfK mL_() {
-         return new tfK(eLY(wide), eLY(tall));
+         return sized();
       }
 
       @Override
       public tfK iH_() {
-         return mL_();
+         return sized();
       }
 
       @Override
       public tfK nj_() {
-         return mL_();
+         return sized();
+      }
+   }
+
+   /** Where words after a tick box start: Bitwig's box (17 px) and its own gap to a label (6 px), as in Settings. */
+   static final long TICK_TEXT = 23;
+
+   /** Bitwig's tick box's size in its own theme (eeT: 17 px), and 1 px of room. */
+   private static final long NATIVE = 18;
+
+   /**
+    * A tick box's on/off value (Bitwig's bDS, the value Bitwig's Settings boxes are bound to): a change, which
+    * only its click makes, runs the click's work on the UI thread after the press (the work makes the card,
+    * or the settings panel, again: not inside the press of a box being taken out). It extends Bitwig's class
+    * directly, so Patchbay gives its override the running version's name.
+    */
+   static final class Ticked extends bDS {
+      private final Runnable click;
+
+      Ticked(boolean on, Runnable click) {
+         super(on);
+         this.click = click;
       }
 
       @Override
-      public void cfM(SYo g) {
-         super.cfM(g);                                                 // the button, under it
+      public void setBoolValue(boolean on) {
          try {
-            double u = g.cfM(1000L) / 1000.0;                          // one pixel at the drawing's scale
-            double size = SIZE * u;
-            double x = Math.round((Sxo() - size) / 2), y = Math.round((yiX() - size) / 2);
-            iok edge = Panel.colour(this, "Grey 6");
-            iok inside = Panel.colour(this, "Grey 1");
-            if (edge != null && inside != null) {
-               xWe.cfM(g, u, x, y, size, size, edge, edge, (int) Math.round(3 * u));
-               xWe.cfM(g, u, x + u, y + u, size - 2 * u, size - 2 * u, inside, inside, (int) Math.round(2 * u));
-               if (done) {
-                  bitwig.obf.eeY accent = jl_().BAa().cfM("Accent (default)");
-                  iok mark = accent == null ? edge : accent.cfM(this);
-                  xWe.cfM(g, u, x + 3 * u, y + 3 * u, size - 6 * u, size - 6 * u, mark, mark, (int) Math.round(u));
-               }
+            boolean was = getBoolValue();
+            super.setBoolValue(on);
+            if (was != on && click != null) {
+               ProjectPreview.ui(click);
             }
          } catch (Throwable t) {
-            ProjectPreview.once("tickbox paint", t);
+            ProjectPreview.once("a tick box's click", t);
          }
       }
    }
@@ -1407,11 +1438,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
    @Override
    public void cfM(SYo g) {
       try {
-         double u = g.cfM(1000L) / 1000.0;                             // one pixel at the drawing's scale
-         iok fill = Panel.colour(this, Panel.FILL);
-         if (fill != null) {
-            xWe.cfM(g, u, 0, 0, Sxo(), yiX(), fill, fill, (int) Math.round(6 * u));
-         }
+         Look.card(this, g);                                           // black or grey, in its rounded grey border
       } catch (Throwable t) {
          ProjectPreview.once("tasks card paint", t);
       }

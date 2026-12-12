@@ -7,7 +7,7 @@ delete and record.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. 0.2.2 is tested on macOS. It still needs testing on Windows and Linux (earlier
+**Mods → Add Mod…**. 0.3.0 is tested on macOS. It still needs testing on Windows and Linux (earlier
 versions ran on Windows): reports are very welcome.
 
 **Its companion:** [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme)
@@ -18,7 +18,19 @@ Preview. See
 
 ![Bitwig's Dashboard with the preview at the bottom: the project's artwork, name, tempo, key and rating; its notes and tasks; its recordings with the strip under them; and the arrangement band with its three tabs. Above it, Project Browser's list](images/dashboard.png)
 
-## What's new in 0.2.2
+## What's new in 0.3.0
+
+- **Master Recordings like Bitwig's own browser.** One line per take, a play button when you point at
+  one, the picked take in blue, and a panel with its length, date, sample rate and BPM.
+- **Black cards.** Notes, Tasks and Master Recordings are black, like Bitwig's browser, each inside a
+  rounded grey border. **Black backgrounds**, in the gear's panel and in the Project Panel's right-click
+  menu, switches them back to grey.
+- **Bitwig's own look.** Bitwig's round tick boxes on the tasks and in the settings, the notes in
+  Bitwig's own text colour and line spacing, and smooth rounded corners on every box.
+- **In the Project Panel:** a drag bar between Notes and Tasks, and **Use All Space** on a right-click
+  anywhere in the section. See [In Bitwig's Project Panel](#in-bitwigs-project-panel).
+
+## New in 0.2.2
 
 - **The open project in Bitwig's Project Panel.** Its notes, tasks, stars and artwork (and its colour,
   with Project Browser) show on the panel's Info tab, under Bitwig's own fields, and you can change them
@@ -97,10 +109,14 @@ the list, and clicking another shows it. The same goes for the list of
   ![Right-click the project's line: Copy Notes, Tasks and Artwork](images/copy-menu.png)
 
 - **MASTER RECORDINGS**: the takes Bitwig's master recorder made for this project (its folder's
-  `master-recordings`), newest first, with each take's name, date and length. Any audio file you drop into
+  `master-recordings`), newest first, one to a line as in Bitwig's browser. Any audio file you drop into
   that folder (WAV, AIFF, FLAC, MP3, OGG, Opus, M4A or AAC) shows there too.
-  - **Play**: click a take's play arrow to play it, again to stop. Click a take's name to see its
-    waveform in the strip under the list; click in the waveform to play from there.
+  - **Pick a take**: click its name. Its row turns blue, its waveform goes into the strip under the
+    list, and the panel between them shows its name, length, the date it was recorded, its sample rate
+    and the project's BPM. The newest take is picked when the card opens.
+  - **Play**: point at a take and a play button shows beside its star; click it to play, again to stop.
+    Click in the waveform to play from there.
+  - A name too long for its row is cut with "…". Point at it and Bitwig shows the whole name.
   - **The strip**: the speaker at its right, while lit, makes a click on a take's name play it too. The
     orange bar at its left is the volume: click or drag in it.
   - WAV and AIFF takes play at once, with or without a project open, and while a project is loading. They
@@ -122,7 +138,7 @@ the list, and clicking another shows it. The same goes for the list of
     being recorded shows at the top of the list, and plays once it's stopped. While it records, the takes
     offer no Rename… or Delete.
 
-    ![MASTER RECORDINGS: four takes, three of them starred, the waveform of one in the strip with the volume bar at its left and the play and speaker buttons at its right](images/master-recordings.png)
+    ![MASTER RECORDINGS: three takes, one to a line, each with Bitwig's audio-file icon and a star at the right; the picked take in blue with a stop button while it plays; under the list its name, length, date, sample rate and BPM, then the waveform with the volume bar at its left and the play and speaker buttons at its right](images/master-recordings.png)
 
   - To use a take in a track: in Bitwig, the folder icon beside the record button shows the takes in the
     Browser. Drag one onto a track, the Launcher or a Sampler.
@@ -170,10 +186,12 @@ tall the preview is, in two rows: **Notes/Tasks** (the notes, the tasks and the 
 - **Hide from "Recent Projects" view** shows no preview on the Recent Projects page; the other pages keep it.
 - **The arrows at the right** fold and unfold the boxes and the arrangement. What "folded" means is the
   view picked in the gear's panel.
-- **Hide recording dates** shows the takes' names without their dates.
+- **Hide recording dates** shows the picked take's panel without its date.
+- **Black backgrounds** makes the Notes, Tasks and Master Recordings cards black, like Bitwig's
+  browser. Untick it for grey. It's ticked to start with.
 - **Help** opens a pop-out that explains each part of the preview, a tab for each.
 
-![The gear's panel: the views for Notes/Tasks and Arrangement, the three tick boxes, Recordings from, Record to with the override for all projects, and Help](images/gear-panel.png)
+![The gear's panel: the views for Notes/Tasks and Arrangement, the four tick boxes (Black backgrounds ticked), Recordings from, Record to with the override for all projects, and Help](images/gear-panel.png)
 
 ![The Help pop-out, on its Recordings tab](images/help.png)
 
@@ -242,7 +260,7 @@ While you work on a track, its notes and tasks are one click away. Open Bitwig's
 **Info** tab: under Bitwig's own fields (Title, Artist, Comments…) is a section, **Project Notes &
 Tasks**, for the project that's open.
 
-![The section with Notes and Tasks folded: Bitwig's Comments box takes the room, and Tasks still shows 1 of 10 done](images/project-panel-folded.png) ![Bitwig's Project Panel on its Info tab: Bitwig's own fields and Comments box at the top, then Project Notes & Tasks with the project's artwork, stars and colours, its notes card and its tasks card, one task pinned and one done](images/project-panel.png)
+![The section with Notes and Tasks folded: Bitwig's Comments box takes the room, and Tasks still shows 1 of 8 done](images/project-panel-folded.png) ![Bitwig's Project Panel on its Info tab: Bitwig's own fields and Comments box at the top, then Project Notes & Tasks with the project's artwork, stars and colours, its notes card and its tasks card with the drag bar between them, one task pinned and one done](images/project-panel.png)
 
 *Left: Notes and Tasks folded. Right: both open.*
 
@@ -257,14 +275,19 @@ Tasks**, for the project that's open.
   open it again.
 - **Bitwig's Comments come first.** Bitwig's own Comments box keeps room for all its lines and one more.
   On a small screen, the notes and tasks get smaller first and scroll inside.
-- **Use All Space.** Right-click the artwork, stars or colour and tick **Use All Space**: Bitwig's
+- **Your own split.** Drag the bar between Notes and Tasks up or down to give one more room and the
+  other less. The split is kept for all your projects; double-click the bar and the cards size
+  themselves again. The bar hides while either card is folded.
+- **Use All Space.** Right-click anywhere in the section and tick **Use All Space**: Bitwig's
   Comments box shrinks to one line and the notes take the rest of the tab. Untick it to go back. It's
   remembered.
+- **Black Backgrounds**, in the same menu, switches the cards between black and grey, as the tick box in
+  the gear's panel does.
 - **Copy and paste.** Right-click anywhere in the section for **Copy Notes, Tasks and Artwork**. Open
   another project, say a version you've just saved under a new name, and the same menu has **Paste
   Notes, Tasks and Artwork from** the first one.
 
-![The right-click menu on the artwork: Use All Space, then Copy Notes, Tasks and Artwork](images/project-panel-menu.png)
+![The right-click menu in the Project Panel section: Copy Notes, Tasks and Artwork, then Use All Space and Black Backgrounds; behind it the Notes and Tasks cards with the drag bar between them](images/project-panel-menu.png)
 
 The section is on the Info tab only. Bitwig's other tabs in the panel are as Bitwig made them.
 
