@@ -731,7 +731,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
                editorSpot = spot;
                row.cfM(spot, 1.0f);
             } else {
-               ecl text = Panel.wrapped(task.text(), struck ? Panel.dimColour() : Panel.valueColour());
+               ecl text = Panel.wrapped(task.text(), struck ? Panel.dimColour() : Panel.noteColour());
                readOnly(text);                                         // no typing in it; its double-click is the task's (TaskText)
                dve words = struck ? new Struck(text) : text;           // a long task wraps onto more lines
                row.cfM(new TaskText(words, text, task), 1.0f);         // all the rest of the width (double-click:
@@ -1262,7 +1262,7 @@ final class TasksCard extends dWb implements Recorder.OnScreen {
             }
          });
          try {
-            cfM(Panel.valueColour());                                  // the task's own colour
+            cfM(Panel.noteColour());                                   // the task's own colour: the notes' white
          } catch (Throwable t) {
             ProjectPreview.once("a task's text being changed, its colour", t);
          }

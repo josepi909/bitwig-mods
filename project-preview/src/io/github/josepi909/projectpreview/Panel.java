@@ -1375,10 +1375,33 @@ final class Panel {
       return theme().BAa().x3t();
    }
 
-   /** Ordinary text in the theme's text colour, cut with an ellipsis when too long. */
+   /**
+    * The colour Bitwig's own text boxes write in (its Comments box, and so our notes): the theme's text-box
+    * style (jl_().ghS().IwV(), what ecl.Ktv() falls back to) and its text colour dnz(), which ecl.Zyp() draws
+    * the text with when no colour was set (bytecode read 2026-12-12). White in the default theme. NOT ejd():
+    * that one is the box's own dark colour, and 0.3.1-dev.1 drew the tasks in it (near the card's colour). The tasks use it since 0.3.1-dev.1 ("different whites in the text fields" ...
+    * "use bitwig white" ... "from their notes"); the file-info value colour if the theme has none.
+    */
+   static eeY noteColour() {
+      try {
+         eeY c = theme().ghS().IwV().dnz();
+         if (c != null) {
+            return c;
+         }
+      } catch (Throwable t) {
+         ProjectPreview.once("the text boxes' colour", t);
+      }
+      return valueColour();
+   }
+
+   /**
+    * Ordinary text, cut with an ellipsis when too long: the take names and the values under the takes list.
+    * In the notes' white since 0.3.1-dev.3 ("the master recordings still grey"); the file-info pane's value
+    * colour (x3t, a grey) up to then.
+    */
    static duY text(String s) {
       duY text = duY.MIO(s);
-      text.Hnt((ejt) theme().BAa().x3t());                             // the file-info pane's value colour
+      text.Hnt((ejt) noteColour());
       text.MRY(duw.FzB);
       return text;
    }

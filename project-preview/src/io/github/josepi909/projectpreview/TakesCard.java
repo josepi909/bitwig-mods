@@ -904,6 +904,11 @@ final class TakesCard extends dWb implements Recorder.OnScreen {
       top.HL(new Panel.Box(new Panel.Middle(fileIcon(), NAME_LINE), ICON_WIDTH, NAME_LINE));
       top.Hnt(ICON_GAP);
       duY name = duY.MIO(take.name);                                   // the theme's text colour, as the browser's
+      try {
+         name.Hnt((bitwig.obf.ejt) Panel.noteColour());                 // the notes' white, as the take names (0.3.1-dev.3)
+      } catch (Throwable t) {
+         ProjectPreview.once("the picked take's name, its colour", t);
+      }
       name.MRY(duw.FzB);                                               // cut with an ellipsis when too long
       top.cfM(new Panel.Middle(name, NAME_LINE), 1.0f);
       dWb facts = dWb.IwV(10);                                         // a row of facts, each a label over its value

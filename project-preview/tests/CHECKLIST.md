@@ -918,3 +918,24 @@ Found in the user's pictures for the README (2026-12-12) and his word "long file
 5. The panel under the list: the values (7:17, the date, 44.1k, 127) show whole, not cut at the bottom.
 6. Right-click in the Project Panel section: "Black Backgrounds" under "Use All Space", ticked while black.
    Choosing it turns the cards grey / black at once; the gear's tick box follows.
+
+## TASKS IN BITWIG'S NOTES WHITE (0.3.1-dev.2; dev.1 drew them nearly invisible, the wrong style colour)
+
+The task text was grey (#AEAEAE) beside white notes (#FFFFFF). It now takes the colour Bitwig's own text
+boxes write in (the theme's text-box style, as the Comments box and our notes).
+
+1. Dashboard, a saved project with notes and tasks: the open tasks' text is the same white as the notes.
+2. A done task is still dim and struck through.
+3. Double-click a task to change it: the text being typed is the same white.
+4. Project Panel, Info tab: the same there, beside Bitwig's Comments box.
+5. Black backgrounds on and off: the white is the same on both.
+6. Take names and the values under the takes list are unchanged (grey, as file names in Bitwig's browser).
+
+## MASTER RECORDINGS IN THE SAME WHITE (0.3.1-dev.3)
+
+1. Master Recordings: every take's name is the same white as the notes and tasks.
+2. The panel under the list: the picked take's name and the values (7:17, the date, 44.1k, 127) are white;
+   the small labels over them (Length, Recorded, Rate, BPM) are still grey.
+3. The picked take's row is still blue, with its name readable on it.
+4. A long take name is still cut with "…", with the play button and star at the right.
+5. Compact view: the take names are white there too.

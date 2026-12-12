@@ -7,7 +7,7 @@ delete and record.
 
 **Beta.** Install it from Patchbay Launcher's **Sources** (`josepi909/bitwig-mods`), or download its ZIP
 from [Releases](https://github.com/josepi909/bitwig-mods/releases) and add it in Patchbay with
-**Mods → Add Mod…**. 0.3.0 is tested on macOS. It still needs testing on Windows and Linux (earlier
+**Mods → Add Mod…**. 0.3.1 is tested on macOS. It still needs testing on Windows and Linux (earlier
 versions ran on Windows): reports are very welcome.
 
 **Its companion:** [Project Browser](https://github.com/josepi909/bitwig-mods/tree/main/project-browser#readme)
@@ -19,6 +19,8 @@ Preview. See
 ![Bitwig's Dashboard with the preview at the bottom: the project's artwork, name, tempo, key and rating; its notes and tasks; its recordings with the strip under them; and the arrangement band with its three tabs. Above it, Project Browser's list](images/dashboard.png)
 
 ## What's new in 0.3.0
+
+*0.3.1 fixes the text whites: tasks and take names now match the notes.*
 
 - **Master Recordings like Bitwig's own browser.** One line per take, a play button when you point at
   one, the picked take in blue, and a panel with its length, date, sample rate and BPM.
