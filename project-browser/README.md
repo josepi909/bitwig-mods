@@ -17,7 +17,15 @@ recordings and artwork you see in the Browser are the ones you set in Project Pr
 
 ![Project Browser's page on the Dashboard: the filters, sorting and folders at the left, the list of projects with artwork, stars and colours, and Project Preview at the bottom showing the selected project](images/browser.png)
 
-## What's new in 0.2.2
+## What's new in 0.3.0
+
+- **Bitwig's own look.** Bitwig's round tick boxes in the left column, and smooth rounded corners on its
+  frame, the picked folder and the artwork placeholders.
+- **With Project Preview 0.3.0:** the preview under the list has black cards and a recordings list like
+  Bitwig's own browser. See
+  [Project Preview](https://github.com/josepi909/bitwig-mods/tree/main/project-preview#readme).
+
+## New in 0.2.2
 
 - **Start Bitwig with this view.** A tick box in the left column: when it's ticked, Bitwig opens its
   Dashboard on the Browser. See [The list your way](#the-list-your-way).

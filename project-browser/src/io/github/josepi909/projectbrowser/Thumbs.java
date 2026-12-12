@@ -299,7 +299,7 @@ final class Thumbs {
          eeY c = jl_().BAa().cfM(FILL);
          iok fill = c == null ? null : c.cfM(this);
          if (fill != null) {
-            xWe.cfM(g, u, 0, 0, w, h, fill, fill, (int) radius);
+            Round.round(g, 0, 0, w, h, (int) radius, fill);
          }
       }
 

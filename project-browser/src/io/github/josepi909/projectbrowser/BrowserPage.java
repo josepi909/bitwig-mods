@@ -1,5 +1,7 @@
 package io.github.josepi909.projectbrowser;
 
+import bitwig.obf.bDS;                                                  // an on/off value (a tick box's)
+import bitwig.obf.dzv;                                                  // Bitwig's tick box
 import bitwig.obf.LJt;                                                  // a property holding a text (the picker's palette)
 import bitwig.obf.Sxr;                                                  // a size policy: a fixed size
 import bitwig.obf.aBg;
@@ -172,7 +174,8 @@ final class BrowserPage extends dWb {
    private static final long PICKER_GAP = 2;             // under the circles' row, before the picker's menu
    private static final long MARK_GAP = 5;               // left of a row's colour circle, in its date box
    private static final long DATE_ONLY = DATE_BOX - MARK_GAP - DOT_BOX;   // the date's box with the colours hidden
-   private static final long TICK = 12;                  // a folder's tick box
+   private static final long TICK_BOX = 23;              // a tick box: Bitwig's own box (17 px) and its gap to a label (6 px), as in
+                                                         // Bitwig's Settings; the words go straight after (0.3.0-dev.3; dev.2: 18 and 6 more)
    private static final long GRID_HEIGHT = 18;           // the seven colours side by side in a project's menu
    /**
     * The seven colours' circles, as 0xAARRGGBB: as Finder's tag colours until one is given another (dev.10: a
@@ -2403,7 +2406,7 @@ final class BrowserPage extends dWb {
                iok fill = c == null ? null : c.cfM(this);
                if (fill != null) {
                   double from = Math.round(lit * u);
-                  xWe.cfM(g, u, from, 0, Sxo() - from, yiX(), fill, fill, (int) Math.round(3 * u));
+                  Round.round(g, from, 0, Sxo() - from, yiX(), (int) Math.round(3 * u), fill);
                }
             }
          } catch (Throwable t) {
@@ -3266,8 +3269,8 @@ final class BrowserPage extends dWb {
          super(CHECK_ROW);
          this.action = action;
          Hnt(10L);
-         HL(new TickBox(on));
-         Hnt(6L);
+         HL(new TickBox(on, action));                                  // Bitwig's own tick box and its gap (0.3.0-dev.2;
+                                                                       // dev.3: no 6 px more, the words at Bitwig's gap)
          dWb lines = dWb.UNj(0);                                       // a column: the two lines of its name
          lines.HL(line(on ? name(first) : text(first)));
          lines.HL(line(on ? name(second) : text(second)));
@@ -3308,9 +3311,9 @@ final class BrowserPage extends dWb {
          super(SIDE_ROW);
          this.folder = folder;
          Hnt(10L);
-         tick = new TickBox(folder.on());
-         HL(tick);
-         Hnt(6L);
+         boolean turnOn = !folder.on();                                // what a click on its box asks
+         tick = new TickBox(folder.on(), () -> turn(folder, turnOn));  // Bitwig's own tick box and its gap (0.3.0-dev.2;
+         HL(tick);                                                     // dev.3: the name at Bitwig's gap after it)
          String label = folder.path().getName().isEmpty() ? folder.path().getPath() : folder.path().getName();
          Shrink names = new Shrink();
          names.HL(folder.path().equals(within) ? name(label) : folder.on() ? text(label) : small(label));
@@ -3343,7 +3346,7 @@ final class BrowserPage extends dWb {
       void pressed(double x) {
          boolean onTick;
          try {
-            onTick = x >= 0 && x < tick.zab() + tick.Sxo() + 3;
+            onTick = x >= 0 && x < tick.zab() + tick.Sxo();             // its box and its gap (dev.3: they end where the name begins)
          } catch (Throwable t) {
             ProjectBrowser.once("where a folder's tick box is", t);
             onTick = false;
@@ -3504,7 +3507,7 @@ final class BrowserPage extends dWb {
          double ox = (w - 13 * k) / 2, oy = (h - 13 * k) / 2;
          eeY grey = jl_().BAa().Dah();                                 // Subtle Light Text, as "Show"
          iok disc = grey == null ? null : grey.cfM(this);
-         iok ink = TickBox.colour(this, "Grey 1");
+         iok ink = themeColour(this, "Grey 1");
          if (disc == null || ink == null) {
             return;
          }
@@ -3614,36 +3617,51 @@ final class BrowserPage extends dWb {
       g.wGc();
    }
 
-   /** A tick box drawn as Project Preview's tasks': a grey edge, dark inside, filled orange when on. */
-   private static final class TickBox extends Fixed {
-      private final boolean on;
+   /** A colour of the theme, by name, for a widget (null when the theme has none). Was TickBox.colour. */
+   private static iok themeColour(dve widget, String name) {
+      eeY c = widget.jl_().BAa().cfM(name);
+      return c == null ? null : c.cfM(widget);
+   }
 
-      TickBox(boolean on) {
-         super(dWb.IwV(0), TICK, TICK, CENTRE);
-         this.on = on;
+   /**
+    * A tick box: Bitwig's own (dzv, the one in Bitwig's Settings: round, drawn from the theme, the accent with a
+    * tick when on), at the left of a box of its own (0.3.0-dev.2, asked for: "same change in the filters boxes";
+    * up to 0.3.0-dev.1 a small square painted here). The box is Bitwig's box and its own gap to a label (dev.3,
+    * "our text alignment is not correct"): the words after it start where Bitwig's Settings put a label. A press on it is its own (Bitwig's tick box keeps its
+    * presses, as buttons do), and runs the click's work after the press (Ticked); a press elsewhere on its row
+    * is the row's, as before.
+    */
+   private static final class TickBox extends Fixed {
+      TickBox(boolean on, Runnable click) {
+         super(dzv.cfM(new Ticked(on, click)), TICK_BOX, -1, FILL);    // as tall as Bitwig's box; its box at the left
+      }
+   }
+
+   /**
+    * A tick box's on/off value (Bitwig's bDS, the value Bitwig's Settings boxes are bound to): a change, which
+    * only its click makes, runs the click's work on the UI thread after the press (the work makes the left
+    * column again: not inside the press of a box being taken out). It extends Bitwig's class directly, so
+    * Patchbay gives its override the running version's name.
+    */
+   private static final class Ticked extends bDS {
+      private final Runnable click;
+
+      Ticked(boolean on, Runnable click) {
+         super(on);
+         this.click = click;
       }
 
       @Override
-      void paint(SYo g) {                                              // from Fixed's paint (see Fixed)
-         double u = g.cfM(1000L) / 1000.0;                             // one pixel at the drawing's scale
-         double size = Math.min(TICK * u, Math.min(Sxo(), yiX()));
-         double x = Math.round((Sxo() - size) / 2), y = Math.round((yiX() - size) / 2);
-         iok edge = colour(this, "Grey 6");
-         iok inside = colour(this, "Grey 1");
-         if (edge != null && inside != null) {
-            xWe.cfM(g, u, x, y, size, size, edge, edge, (int) Math.round(3 * u));
-            xWe.cfM(g, u, x + u, y + u, size - 2 * u, size - 2 * u, inside, inside, (int) Math.round(2 * u));
-            if (on) {
-               eeY accent = jl_().BAa().cfM(ACCENT);
-               iok mark = accent == null ? edge : accent.cfM(this);
-               xWe.cfM(g, u, x + 3 * u, y + 3 * u, size - 6 * u, size - 6 * u, mark, mark, (int) Math.round(u));
+      public void setBoolValue(boolean on) {
+         try {
+            boolean was = getBoolValue();
+            super.setBoolValue(on);
+            if (was != on && click != null) {
+               ProjectBrowser.ui(click);
             }
+         } catch (Throwable t) {
+            ProjectBrowser.once("a tick box's click", t);
          }
-      }
-
-      private static iok colour(dve widget, String name) {
-         eeY c = widget.jl_().BAa().cfM(name);
-         return c == null ? null : c.cfM(widget);
       }
    }
 
@@ -3821,8 +3839,8 @@ final class BrowserPage extends dWb {
                double h = Math.min(yiX(), last.qTC() + last.yiX());
                double b = Math.max(1, Math.round(FRAME * u));
                if (w > 2 * b && h > 2 * b) {
-                  xWe.cfM(g, u, 0, 0, w, h, edge, edge, (int) Math.round(FRAME_ROUND * u));
-                  xWe.cfM(g, u, b, b, w - 2 * b, h - 2 * b, fill, fill, (int) Math.round((FRAME_ROUND - FRAME) * u));
+                  Round.round(g, 0, 0, w, h, (int) Math.round(FRAME_ROUND * u), edge);
+                  Round.round(g, b, b, w - 2 * b, h - 2 * b, (int) Math.round((FRAME_ROUND - FRAME) * u), fill);
                   for (dve line : lines) {
                      xWe.cfM(g, u, b, line.qTC(), w - 2 * b, line.yiX(), edge, edge, 0);
                   }

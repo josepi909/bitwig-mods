@@ -539,3 +539,27 @@ Setup: My Projects set in Bitwig to another folder (say `Documents/My Songs`), a
    chosen.
 5. Bitwig's log: "Bitwig started with the browser's view (Start Bitwig with this view)" when ticked; no
    "project-browser" exception lines.
+
+## BITWIG'S OWN TICK BOXES (0.3.0-dev.2)
+
+Asked: "same change in the filters boxes" (Bitwig's round tick boxes, as in Bitwig's Settings).
+
+1. Left column: "Show newest versions only", "Start Bitwig with this view" and each folder under "Folders" have
+   Bitwig's own round tick box: grey when off, the accent (orange) with a tick when on.
+2. Click the box itself: it turns on or off and the list changes as before. Click the words beside it: the
+   same (folders: the name still shows only that folder's projects; a folder turned off is turned on again).
+3. A folder's box: the folder is scanned or not, as before; the count beside it comes back when on.
+4. In every page of the browser (each view from the gear), the left column looks and works the same.
+5. Bitwig's log: no "a tick box's click" line, no "project-browser" exception lines.
+
+## TICK BOX WORDS AT BITWIG'S GAP (0.3.0-dev.3)
+
+1. Left column: the words after each tick box ("Show newest versions only", "Start Bitwig with this view",
+   folder names) start about 6 px after the circle, as in Bitwig's Settings (dev.2: about 12).
+2. A folder's name: a click on it still shows only that folder's projects; a click on the circle, or the
+   small gap after it, turns the folder on or off.
+
+## REAL ROUNDED CORNERS (0.3.0-dev.4)
+
+1. The left column's frame round the filters, sorts and folders has smoothly rounded corners.
+2. The picked folder's highlight and the thumbnails without artwork are smoothly rounded too.
